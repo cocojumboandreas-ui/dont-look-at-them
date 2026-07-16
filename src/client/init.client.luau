@@ -1,10 +1,25 @@
 --!strict
--- Client entrypoint (StarterPlayerScripts.Client). Minimal for the first slice —
--- no controllers yet. Proves the Shared tree replicates and the client boots clean.
+-- Client — first person lock + one key. Nothing else. The client sends NO look
+-- direction and NO target; pressing E just says "I shoot". The server decides.
+-- First person is a SAFETY fundament: character yaws with the camera, and the
+-- server reads the (server-replicated) character yaw as the gaze direction.
 
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- Touch the shared Framework to confirm replication reached the client.
-local _ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
+local player = Players.LocalPlayer
+player.CameraMode = Enum.CameraMode.LockFirstPerson
 
-print("[Client] booted")
+local takePhoto = ReplicatedStorage:WaitForChild("TakePhoto")
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.E then
+		takePhoto:FireServer()
+	end
+end)
+
+print("[Client] booted (E = zdjecie, first person locked)")
