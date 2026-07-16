@@ -11,9 +11,10 @@ local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegist
 
 local DummyService = ServiceRegistry.register({ Name = "DummyService" })
 
--- Roughly on the path to Popiol (from CC_KONTEKST baseline position).
-local SPAWN_XZ = Vector2.new(325, 464)
-local FACING_YAW = -math.pi / 2 -- LookVector ~ +X, so the tester approaches side-on
+-- Which family this cannibal belongs to. Its position comes from the tagged
+-- Lair_Entrance marker (picked by name) — NO hardcoded coordinates.
+local FAMILY = "Popiol"
+local FACING_YAW = -math.pi / 2 -- orientation only; position is the marker's
 
 local function groundYAt(x: number, z: number): number
 	local params = RaycastParams.new()
@@ -111,10 +112,25 @@ local function build(cf: CFrame): Model
 end
 
 function DummyService:Start()
-	local y = groundYAt(SPAWN_XZ.X, SPAWN_XZ.Y)
-	local cf = CFrame.new(SPAWN_XZ.X, y + 2.6, SPAWN_XZ.Y) * CFrame.Angles(0, FACING_YAW, 0)
+	-- find the Lair_Entrance for this family by the tag contract (never by hierarchy)
+	local entrance
+	for _, marker in ipairs(CollectionService:GetTagged("Lair_Entrance")) do
+		if marker.Name:find(FAMILY) then
+			entrance = marker
+			break
+		end
+	end
+	if not entrance then
+		print("[DummyService] brak markera Lair_Entrance dla rodziny " .. FAMILY .. " — nie stawiam manekina")
+		return
+	end
+
+	-- stand a few studs beside the entrance, seated on the actual terrain
+	local sx, sz = entrance.Position.X + 6, entrance.Position.Z
+	local y = groundYAt(sx, sz)
+	local cf = CFrame.new(sx, y + 2.6, sz) * CFrame.Angles(0, FACING_YAW, 0)
 	build(cf)
-	print(string.format("[DummyService] Kanibal postawiony (%.0f, %.1f, %.0f)", SPAWN_XZ.X, y + 2.6, SPAWN_XZ.Y))
+	print(string.format("[DummyService] Kanibal (%s) przy %s @ (%.0f, %.1f, %.0f)", FAMILY, entrance.Name, sx, y + 2.6, sz))
 end
 
 return DummyService
