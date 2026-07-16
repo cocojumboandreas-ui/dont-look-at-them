@@ -25,4 +25,10 @@ return {
 	-- Photo
 	PHOTO_RANGE = 60,
 	PHOTO_FACING_MAX = 0.30, -- dot(npcLook, dirToPlayer) above this = FRONT = does not count
+
+	-- Chase (a STATE with its own exits, not a function of suspicion)
+	CHASE_TIMEOUT = 12, -- s of chasing before he gives up
+	CHASE_GIVEUP_DIST = 120, -- studs; beyond this he stops
+	CHASE_LOS_GRACE = 3, -- s of no line of sight before he loses you
+	CHASE_EXIT_SUSP = 0.3, -- suspicion after giving up: alert, but not chasing
 }

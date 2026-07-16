@@ -62,6 +62,7 @@ local function getState(npc: Model): any
 			neckBase = nil, waistBase = nil,
 			hum = nil, startPos = nil, startCFrame = nil,
 			lastMove = 0, lastPos = nil, lastProgress = 0,
+			chasing = false, chaseTarget = nil, chaseStart = 0, losLostAt = nil,
 		}
 		GazeService._state[npc] = s
 	end
@@ -76,85 +77,51 @@ end
 -- Wipe a player's suspicion across ALL cannibals (called on Lose). Each then
 -- walks home, since nothing threatens it any more.
 function GazeService:ResetPlayer(player: Player)
-	for _, perNpc in pairs(self._susp) do
+	for npc, perNpc in pairs(self._susp) do
 		perNpc[player] = 0
+		local st = self._state[npc]
+		if st and st.chasing and st.chaseTarget == player then
+			st.chasing = false -- painting / getting caught also ends the chase
+			st.losLostAt = nil
+		end
 	end
 end
 
--- Update suspicion for every player x cannibal pair, then pose each cannibal.
 function GazeService:_step(dt: number)
 	local t = os.clock()
-	local players = Players:GetPlayers()
-
 	for _, npc in ipairs(CollectionService:GetTagged("Cannibal")) do
-		local nroot = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local nhead = npc:FindFirstChild("Head") :: BasePart?
-		if not (nroot and nhead) then
-			continue
-		end
-
-		local perNpc = self._susp[npc]
-		if not perNpc then
-			perNpc = {}
-			self._susp[npc] = perNpc
-		end
-
-		local topSusp, topPlayer = 0, nil :: Player?
-
-		for _, player in ipairs(players) do
-			local char = player.Character
-			local phrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local phead = char and char:FindFirstChild("Head") :: BasePart?
-			local susp = perNpc[player] or 0
-
-			if phrp and phead then
-				local toNpc = flat(nroot.Position - phrp.Position)
-				local inRange = toNpc.Magnitude < GazeConfig.GAZE_RANGE
-				local vis = inRange and visible(phead.Position, nhead.Position, char :: Model, npc)
-				local iLook = looksAt(phrp.CFrame.LookVector, toNpc)
-				-- does HE see me? his head LookVector toward me + line of sight + range
-				local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position)
-				local onWidziMnie = heLooks and vis
-
-				local rise = 0
-				if iLook and vis then
-					-- looking at him raises suspicion (faster if he looks back)
-					rise += onWidziMnie and GazeConfig.RISE_MUTUAL or GazeConfig.RISE_BASE
-				end
-				if onWidziMnie then
-					-- PASSIVE: he sees you and your clay has dried -> you read as a stranger,
-					-- even if you are NOT looking. Fresh clay (wetness 1) zeroes this out.
-					local dryness = 1 - self._pigment:GetWetness(player)
-					rise += dryness * PigmentConfig.PASSIVE_MAX
-				end
-
-				if rise > 0 then
-					susp += rise * dt
-				else
-					susp -= GazeConfig.DECAY * dt
-				end
-			else
-				susp -= GazeConfig.DECAY * dt
-			end
-
-			susp = math.clamp(susp, 0, 1)
-			perNpc[player] = susp
-			if susp > topSusp then
-				topSusp, topPlayer = susp, player
-			end
-		end
-
-		self:_pose(npc, nroot, topSusp, topPlayer, dt, t)
+		self:_updateCannibal(npc, dt, t)
 	end
 end
 
--- Drive Neck/Waist by writing C0 = base * rotation (works with no Animator).
-function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Player?, dt: number, t: number)
-	local neck = nroot:FindFirstChild("Neck") :: Motor6D?
-	local waist = nroot:FindFirstChild("Waist") :: Motor6D?
-	if not (neck and waist) then
+-- Stage 0-3 head/torso pose targets (the calm dance).
+local function poseStages(s: number, targetPos: Vector3?, nroot: BasePart, t: number): (CFrame, CFrame)
+	local slouch = 0.12
+	if s < GazeConfig.STAGE_1 then
+		return CFrame.Angles(0, 0.15 * math.sin(t * 1.2), 0), CFrame.Angles(slouch, 0, 0)
+	elseif s < GazeConfig.STAGE_2 then
+		return CFrame.identity, CFrame.Angles(slouch, 0, 0)
+	elseif s < GazeConfig.STAGE_3 then
+		local yaw = targetPos and math.clamp(yawToward(nroot, targetPos), -1.4, 1.4) or 0
+		return CFrame.Angles(0, yaw, 0), CFrame.Angles(slouch, 0, 0)
+	else
+		local yaw = targetPos and math.clamp(yawToward(nroot, targetPos), -1.5, 1.5) or 0
+		return CFrame.identity, CFrame.Angles(0, yaw, 0)
+	end
+end
+
+-- One cannibal per frame. CALM = suspicion + pose. Once suspicion hits STAGE_4 he
+-- latches into a CHASE STATE: suspicion is frozen and IGNORED (he already knows);
+-- the chase ends only on its own exits, so mutual gaze can't pin it forever.
+function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
+	local nroot = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local nhead = npc:FindFirstChild("Head") :: BasePart?
+	local neck = nroot and nroot:FindFirstChild("Neck") :: Motor6D?
+	local waist = nroot and nroot:FindFirstChild("Waist") :: Motor6D?
+	if not (nroot and nhead and neck and waist) then
 		return
 	end
+
 	local st = getState(npc)
 	if not st.neckBase then
 		st.neckBase = neck.C0
@@ -166,75 +133,120 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 		st.lastProgress = t
 	end
 
-	local driverChar = driver and driver.Character
-	local driverHead = driverChar and driverChar:FindFirstChild("Head") :: BasePart?
-	local target = driverHead and driverHead.Position or nil
-
-	local slouch = 0.12
-	local neckTarget, waistTarget
-
-	if s < GazeConfig.STAGE_1 then
-		-- calm: gentle head sway, slight slouch
-		neckTarget = CFrame.Angles(0, 0.15 * math.sin(t * 1.2), 0)
-		waistTarget = CFrame.Angles(slouch, 0, 0)
-	elseif s < GazeConfig.STAGE_2 then
-		-- stage 1: freeze, head centered, still slouched
-		neckTarget = CFrame.identity
-		waistTarget = CFrame.Angles(slouch, 0, 0)
-	elseif s < GazeConfig.STAGE_3 then
-		-- stage 2: head turns toward you
-		local yaw = target and math.clamp(yawToward(nroot, target), -1.4, 1.4) or 0
-		neckTarget = CFrame.Angles(0, yaw, 0)
-		waistTarget = CFrame.Angles(slouch, 0, 0)
-	else
-		-- stage 3+: torso turns toward you, straightens; head rides the torso
-		local yaw = target and math.clamp(yawToward(nroot, target), -1.5, 1.5) or 0
-		neckTarget = CFrame.identity
-		waistTarget = CFrame.Angles(0, yaw, 0)
+	local perNpc = self._susp[npc]
+	if not perNpc then
+		perNpc = {}
+		self._susp[npc] = perNpc
 	end
 
-	-- STAGE 4 has teeth: he comes for you. Below 1.0 he walks home — the same
-	-- dance, one floor up. He never strays more than 120 studs from home.
-	local homeVec = Vector3.new(nroot.Position.X - st.startPos.X, 0, nroot.Position.Z - st.startPos.Z)
-	local homeDist = homeVec.Magnitude
-	local strayed = homeDist > 120
-	local hum = st.hum
-	local walking = false
+	local neckTarget, waistTarget = CFrame.identity, CFrame.identity
+	local returningHome = false
 
-	if s >= GazeConfig.STAGE_4 and driver and not strayed then
-		-- CHASE: refresh MoveTo toward the driver every 0.4 s (no pathfinding)
-		walking = true
-		if t - st.lastMove >= 0.4 then
+	if st.chasing then
+		-- CHASE STATE — suspicion frozen at 1.0, gaze ignored.
+		local target = st.chaseTarget :: Player
+		perNpc[target] = 1.0
+		local tChar = target and target.Character
+		local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local tHead = tChar and tChar:FindFirstChild("Head") :: BasePart?
+
+		local dist = tRoot and flat(nroot.Position - tRoot.Position).Magnitude or math.huge
+		local caught = tRoot ~= nil and dist < 4.5
+		local timedOut = (t - st.chaseStart) > GazeConfig.CHASE_TIMEOUT
+		local tooFar = dist > GazeConfig.CHASE_GIVEUP_DIST
+
+		local hasLos = tRoot ~= nil and tHead ~= nil and visible(nhead.Position, tHead.Position, npc, tChar :: Model)
+		if hasLos then
+			st.losLostAt = nil
+		elseif not st.losLostAt then
+			st.losLostAt = t
+		end
+		local lostLos = st.losLostAt ~= nil and (t - st.losLostAt) > GazeConfig.CHASE_LOS_GRACE
+
+		if caught then
+			self._session:Lose(target) -- Lose -> ResetPlayer zeroes + ends the chase
+			st.chasing = false
+			perNpc[target] = 0
+		elseif not tRoot or timedOut or tooFar or lostLos then
+			-- give up: he SAW you (susp 0.3), but he is done chasing
+			st.chasing = false
+			st.losLostAt = nil
+			perNpc[target] = GazeConfig.CHASE_EXIT_SUSP
+		elseif t - st.lastMove >= 0.4 then
+			-- keep chasing: refresh MoveTo every 0.4 s (no pathfinding)
 			st.lastMove = t
-			if hum and target then
-				hum:MoveTo(Vector3.new(target.X, nroot.Position.Y, target.Z))
+			if st.hum then
+				st.hum:MoveTo(Vector3.new(tRoot.Position.X, nroot.Position.Y, tRoot.Position.Z))
 			end
 		end
-		local dChar = driver.Character
-		local dRoot = dChar and dChar:FindFirstChild("HumanoidRootPart")
-		if dRoot and (nroot.Position - dRoot.Position).Magnitude < 4.5 then
-			-- Lose() zeroes this player's suspicion across ALL cannibals
-			self._session:Lose(driver)
+	else
+		-- CALM — suspicion for every player, find the top threat
+		local topSusp, topPlayer = 0, nil :: Player?
+		for _, player in ipairs(Players:GetPlayers()) do
+			local char = player.Character
+			local phrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local phead = char and char:FindFirstChild("Head") :: BasePart?
+			local susp = perNpc[player] or 0
+			if phrp and phead then
+				local toNpc = flat(nroot.Position - phrp.Position)
+				local inRange = toNpc.Magnitude < GazeConfig.GAZE_RANGE
+				local vis = inRange and visible(phead.Position, nhead.Position, char :: Model, npc)
+				local iLook = looksAt(phrp.CFrame.LookVector, toNpc)
+				local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position)
+				local onWidziMnie = heLooks and vis
+				local rise = 0
+				if iLook and vis then
+					rise += onWidziMnie and GazeConfig.RISE_MUTUAL or GazeConfig.RISE_BASE
+				end
+				if onWidziMnie then
+					local dryness = 1 - self._pigment:GetWetness(player)
+					rise += dryness * PigmentConfig.PASSIVE_MAX
+				end
+				susp += (rise > 0) and (rise * dt) or (-GazeConfig.DECAY * dt)
+			else
+				susp -= GazeConfig.DECAY * dt
+			end
+			susp = math.clamp(susp, 0, 1)
+			perNpc[player] = susp
+			if susp > topSusp then
+				topSusp, topPlayer = susp, player
+			end
 		end
-	elseif homeDist > 3 then
-		-- RETURN HOME: chase ended, caught, calmed, or strayed too far
-		walking = true
-		if hum then
-			hum:MoveTo(st.startPos)
+
+		if topSusp >= GazeConfig.STAGE_4 and topPlayer then
+			-- ENTER CHASE
+			st.chasing = true
+			st.chaseTarget = topPlayer
+			st.chaseStart = t
+			st.losLostAt = nil
+			st.lastMove = 0
+			perNpc[topPlayer] = 1.0
+		else
+			-- calm dance; walk home if displaced
+			local tChar = topPlayer and topPlayer.Character
+			local tHead = tChar and tChar:FindFirstChild("Head") :: BasePart?
+			neckTarget, waistTarget = poseStages(topSusp, tHead and tHead.Position or nil, nroot, t)
+			if flat(nroot.Position - st.startPos).Magnitude > 3 then
+				returningHome = true
+			end
 		end
 	end
 
-	if walking then
+	local homeDist = flat(nroot.Position - st.startPos).Magnitude
+	if st.chasing or returningHome then
 		neckTarget = CFrame.identity
 		waistTarget = CFrame.identity
 	end
+	if returningHome and st.hum then
+		st.hum:MoveTo(st.startPos)
+	end
 
-	-- watchdog: stuck (no progress) while walking home for >5 s -> hard reset
+	-- watchdog: stuck while walking HOME (not chasing) for >5 s -> hard reset
 	if (nroot.Position - st.lastPos).Magnitude > 1 then
 		st.lastPos = nroot.Position
 		st.lastProgress = t
 	end
-	if walking and homeDist > 3 and (t - st.lastProgress) > 5 then
+	if returningHome and homeDist > 3 and (t - st.lastProgress) > 5 then
 		nroot.CFrame = st.startCFrame
 		st.lastProgress = t
 	end

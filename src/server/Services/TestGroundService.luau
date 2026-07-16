@@ -31,12 +31,13 @@ function TestGroundService:Start()
 	local bx, bz = base.X, base.Z + 150
 	Pigment:SpawnBowl("Popiol", Vector3.new(bx, terrainY(bx, bz), bz))
 
-	-- 40 studs further: one cannibal (reuses the real rig builder)
-	local dx, dz = base.X, base.Z + 190
+	-- 130 studs past the bowl: one cannibal — OUTSIDE GAZE_RANGE (80) with margin,
+	-- so you can reach the clay unpainted without being spotted on the way.
+	local dx, dz = base.X, bz + 130
 	local dy = terrainY(dx, dz)
 	Dummy:SpawnCannibal("Popiol", CFrame.new(dx, dy + 2.6, dz) * CFrame.Angles(0, -math.pi / 2, 0))
 
-	print("[Poligon] misa + manekin przy plazy")
+	print(string.format("[Poligon] misa + manekin (dystans misa<->manekin = %d studs)", math.floor((Vector2.new(bx, bz) - Vector2.new(dx, dz)).Magnitude + 0.5)))
 end
 
 return TestGroundService

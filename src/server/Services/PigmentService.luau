@@ -36,6 +36,9 @@ local BODY_PARTS = {
 function PigmentService:Apply(player: Player, family: string)
 	assert(FAMILY_COLOR[family], "unknown family: " .. tostring(family))
 	self._data[player] = { family = family, start = os.clock() }
+	-- fresh paint: every cannibal forgets you — he sees his family's colour, sees
+	-- one of his own. Ends any chase, drops suspicion to 0 (not a slow 16 s fade).
+	ServiceRegistry.get("GazeService"):ResetPlayer(player)
 end
 
 function PigmentService:GetWetness(player: Player): number
