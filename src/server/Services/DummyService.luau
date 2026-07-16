@@ -112,9 +112,10 @@ local function build(cf: CFrame): Model
 end
 
 function DummyService:Start()
-	-- find the Lair_Entrance for this family by the tag contract (never by hierarchy)
+	-- ask MarkerService (single owner of the marker contract) for this family's lair
+	local MarkerService = ServiceRegistry.get("MarkerService")
 	local entrance
-	for _, marker in ipairs(CollectionService:GetTagged("Lair_Entrance")) do
+	for _, marker in ipairs(MarkerService:GetByTag("Lair_Entrance")) do
 		if marker.Name:find(FAMILY) then
 			entrance = marker
 			break
