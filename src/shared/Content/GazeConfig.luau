@@ -4,13 +4,14 @@
 
 return {
 	-- Looking detection (server reads HumanoidRootPart.LookVector — authoritative)
-	GAZE_DOT = 0.85, -- photo "in frame" cone (~32 deg half-angle); see CameraService
 	GAZE_RANGE = 80, -- studs; beyond this, looking does nothing
 	GAZE_NEAR = 15, -- studs; at/under this, full weight. Between NEAR..RANGE it fades.
 
-	-- Two DIFFERENT things, two cones:
-	PLAYER_GAZE_DOT = 0.94, -- ~20 deg. Staring is an ACT — he's near screen centre.
-	NPC_SEE_DOT = 0.80, -- ~74 deg. He has peripheral vision — being seen is passive.
+	-- Three cones, narrowest first. PHOTO must be TIGHTER than gaze so every photo
+	-- is by definition inside the staring cone: to aim IS to stare, and staring costs.
+	PHOTO_DOT = 0.96, -- ~16 deg. The shot — he must be dead centre.
+	PLAYER_GAZE_DOT = 0.94, -- ~20 deg. Staring is an ACT, not an accident.
+	NPC_SEE_DOT = 0.80, -- ~74 deg. His peripheral vision — being seen is passive.
 
 	-- Suspicion accrual (per second) — tuned for the "dance":
 	--   0 -> STAGE_1 in ~2.1s (time to frame); 0 -> 1.0 pure staring ~8.3s;
@@ -28,7 +29,7 @@ return {
 	STAGE_4 = 1.00, -- print("[Kanibal] wie") — walking not yet
 
 	-- Photo
-	PHOTO_RANGE = 60,
+	PHOTO_RANGE = 25, -- must get CLOSE to shoot; the approach is free, the shot is not
 	PHOTO_FACING_MAX = 0.30, -- dot(npcLook, dirToPlayer) above this = FRONT = does not count
 
 	-- Chase (a STATE with its own exits, not a function of suspicion)

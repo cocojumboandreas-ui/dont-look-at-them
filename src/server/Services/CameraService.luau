@@ -62,7 +62,7 @@ function CameraService:_shoot(player: Player)
 		if nroot and nhead then
 			local toNpc = flat(nroot.Position - phrp.Position)
 			local dist = toNpc.Magnitude
-			if dist < GazeConfig.PHOTO_RANGE and look:Dot(toNpc.Unit) > GazeConfig.GAZE_DOT then
+			if dist < GazeConfig.PHOTO_RANGE and look:Dot(toNpc.Unit) > GazeConfig.PHOTO_DOT then
 				if visible(phead.Position, nhead.Position, char :: Model, npc) then
 					if not bestDist or dist < bestDist then
 						best, bestDist = npc, dist
