@@ -114,6 +114,7 @@ local function build(cf: CFrame, family: string): Model
 	weld(lower, rLeg)
 
 	model:SetAttribute("Family", family)
+	model:SetAttribute("HomeCF", cf) -- intended spawn pose (facing), before physics settle
 	CollectionService:AddTag(model, "Cannibal")
 	model.Parent = Workspace
 	return model

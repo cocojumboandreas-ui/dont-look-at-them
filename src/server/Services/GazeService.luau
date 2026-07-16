@@ -161,8 +161,8 @@ function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
 		st.neckBase = neck.C0
 		st.waistBase = waist.C0
 		st.hum = npc:FindFirstChildOfClass("Humanoid")
-		st.startPos = nroot.Position
-		st.startCFrame = nroot.CFrame
+		st.startCFrame = npc:GetAttribute("HomeCF") or nroot.CFrame
+		st.startPos = st.startCFrame.Position
 		st.lastPos = nroot.Position
 		st.lastProgress = t
 	end
@@ -318,6 +318,10 @@ function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
 	end
 	if returningHome and st.hum then
 		st.hum:MoveTo(st.startPos)
+	elseif not st.chasing then
+		-- calm and home: pin the ritual pose so the walkable rig can't drift or
+		-- rotate off — the camp layout depends on them facing the fire.
+		nroot.CFrame = st.startCFrame
 	end
 
 	-- watchdog: stuck while walking HOME (not chasing) for >5 s -> hard reset
