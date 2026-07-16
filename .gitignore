@@ -11,3 +11,9 @@ desktop.ini
 # Studio autosave / temp
 *.rbxl.lock
 AutoSaves/
+
+# Rojo / Luau tooling
+sourcemap.json
+
+# Node (if wally/npm tooling is ever added)
+node_modules/
