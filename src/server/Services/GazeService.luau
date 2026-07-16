@@ -57,7 +57,11 @@ end
 local function getState(npc: Model): any
 	local s = GazeService._state[npc]
 	if not s then
-		s = { neckR = CFrame.identity, waistR = CFrame.identity, neckBase = nil, waistBase = nil, knew = false }
+		s = {
+			neckR = CFrame.identity, waistR = CFrame.identity,
+			neckBase = nil, waistBase = nil,
+			hum = nil, startPos = nil, chasing = false, lastMove = 0,
+		}
 		GazeService._state[npc] = s
 	end
 	return s
@@ -146,6 +150,8 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 	if not st.neckBase then
 		st.neckBase = neck.C0
 		st.waistBase = waist.C0
+		st.hum = npc:FindFirstChildOfClass("Humanoid")
+		st.startPos = nroot.Position
 	end
 
 	local driverChar = driver and driver.Character
@@ -175,23 +181,56 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 		waistTarget = CFrame.Angles(0, yaw, 0)
 	end
 
+	-- STAGE 4 has teeth: he comes for you. Drop below 1.0 and he walks back —
+	-- the same dance, one floor up.
+	if s >= GazeConfig.STAGE_4 then
+		st.chasing = true
+	end
+	if st.chasing then
+		neckTarget = CFrame.identity
+		waistTarget = CFrame.identity
+		local hum = st.hum
+		if s >= GazeConfig.STAGE_4 and driver then
+			-- chase: refresh MoveTo toward the driver every 0.4 s (no pathfinding)
+			if t - st.lastMove >= 0.4 then
+				st.lastMove = t
+				if hum and target then
+					hum:MoveTo(Vector3.new(target.X, nroot.Position.Y, target.Z))
+				end
+			end
+			-- caught?
+			local dChar = driver.Character
+			local dRoot = dChar and dChar:FindFirstChild("HumanoidRootPart")
+			if dRoot and (nroot.Position - dRoot.Position).Magnitude < 4.5 then
+				self._session:Lose(driver)
+				st.chasing = false
+				local perNpc = self._susp[npc]
+				if perNpc then
+					perNpc[driver] = 0
+				end
+			end
+		else
+			-- suspicion fell: return to the starting spot
+			if hum then
+				hum:MoveTo(st.startPos)
+			end
+			local d = nroot.Position - st.startPos
+			if Vector3.new(d.X, 0, d.Z).Magnitude < 3 then
+				st.chasing = false
+			end
+		end
+	end
+
 	local alpha = 1 - math.exp(-dt / 0.45) -- ~1.5 s settle
 	st.neckR = st.neckR:Lerp(neckTarget, alpha)
 	st.waistR = st.waistR:Lerp(waistTarget, alpha)
 	neck.C0 = st.neckBase * st.neckR
 	waist.C0 = st.waistBase * st.waistR
-
-	-- stage 4: one-shot print, with hysteresis so it fires once per rise
-	if s >= GazeConfig.STAGE_4 and not st.knew then
-		st.knew = true
-		print("[Kanibal] wie")
-	elseif s < GazeConfig.STAGE_3 and st.knew then
-		st.knew = false
-	end
 end
 
 function GazeService:Start()
 	self._pigment = ServiceRegistry.get("PigmentService")
+	self._session = ServiceRegistry.get("SessionService")
 	RunService.Heartbeat:Connect(function(dt)
 		-- guard the whole step so one bad frame never kills the loop
 		local ok, err = pcall(function()

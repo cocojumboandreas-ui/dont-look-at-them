@@ -37,6 +37,7 @@ end
 
 function CameraService:Start()
 	self._gaze = ServiceRegistry.get("GazeService")
+	self._session = ServiceRegistry.get("SessionService")
 	self._remote.OnServerEvent:Connect(function(player)
 		self:_shoot(player)
 	end)
@@ -87,7 +88,11 @@ function CameraService:_shoot(player: Player)
 		print(string.format("[Aparat] PRZODEM - nie liczy sie (facing %.2f, podejrzenie %.2f)", facing, susp))
 	else
 		local angle = facing < -0.3 and "tylem" or "bokiem"
-		print(string.format("[Aparat] KARTA ZALICZONA (%s, facing %.2f, podejrzenie %.2f)", angle, facing, susp))
+		self._session:Add(player, { family = best:GetAttribute("Family"), angle = angle, at = os.time() })
+		print(string.format(
+			"[Aparat] KARTA ZALICZONA (%s, facing %.2f, podejrzenie %.2f) (w plecaku: %d)",
+			angle, facing, susp, self._session:Count(player)
+		))
 	end
 end
 

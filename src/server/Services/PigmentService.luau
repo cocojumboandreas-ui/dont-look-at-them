@@ -51,6 +51,20 @@ function PigmentService:GetFamily(player: Player): string?
 	return d and d.family or nil
 end
 
+-- Wipe the disguise: wetness 0 (clay stays on the island), colour back to skin.
+function PigmentService:Reset(player: Player)
+	self._data[player] = nil
+	local char = player.Character
+	if char then
+		for _, name in ipairs(BODY_PARTS) do
+			local part = char:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				part.Color = PigmentConfig.COLOR_SKIN
+			end
+		end
+	end
+end
+
 -- Tint the character toward the family colour by current wetness.
 function PigmentService:_paint(player: Player)
 	local d = self._data[player]

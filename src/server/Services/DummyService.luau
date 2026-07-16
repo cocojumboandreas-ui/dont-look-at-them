@@ -67,7 +67,8 @@ local function build(cf: CFrame): Model
 
 	local hrp = newPart("HumanoidRootPart", Vector3.new(2, 2, 1), skin, model)
 	hrp.Transparency = 1
-	hrp.Anchored = true
+	hrp.Anchored = false -- walkable: the Humanoid moves it during a STAGE_4 chase
+	hrp.Massless = false
 	hrp.CFrame = cf
 
 	local lower = newPart("LowerTorso", Vector3.new(2, 0.9, 1), cloth, model)
@@ -86,11 +87,17 @@ local function build(cf: CFrame): Model
 	local rLeg = newPart("RightUpperLeg", Vector3.new(0.9, 1.9, 0.9), cloth, model)
 	rLeg.CFrame = lower.CFrame * CFrame.new(0.5, -1.35, 0)
 
+	-- collidable base so the walking Humanoid stands on terrain
+	lower.CanCollide = true
+	lLeg.CanCollide = true
+	rLeg.CanCollide = true
+
 	local hum = Instance.new("Humanoid")
 	hum.RigType = Enum.HumanoidRigType.R15
-	hum.EvaluateStateMachine = false
-	hum.AutoRotate = false
-	hum.WalkSpeed = 0
+	hum.EvaluateStateMachine = true
+	hum.AutoRotate = true
+	hum.WalkSpeed = 14 -- a hair under the player's 16: escapable, not free
+	hum.HipHeight = 2.3
 	hum.Parent = model
 
 	model.PrimaryPart = hrp
@@ -106,6 +113,7 @@ local function build(cf: CFrame): Model
 	weld(lower, lLeg)
 	weld(lower, rLeg)
 
+	model:SetAttribute("Family", FAMILY)
 	CollectionService:AddTag(model, "Cannibal")
 	model.Parent = Workspace
 	return model
