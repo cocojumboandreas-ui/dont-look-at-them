@@ -60,7 +60,8 @@ local function getState(npc: Model): any
 		s = {
 			neckR = CFrame.identity, waistR = CFrame.identity,
 			neckBase = nil, waistBase = nil,
-			hum = nil, startPos = nil, chasing = false, lastMove = 0,
+			hum = nil, startPos = nil, startCFrame = nil,
+			lastMove = 0, lastPos = nil, lastProgress = 0,
 		}
 		GazeService._state[npc] = s
 	end
@@ -70,6 +71,14 @@ end
 function GazeService:GetSuspicion(player: Player, npc: Model): number
 	local perNpc = self._susp[npc]
 	return (perNpc and perNpc[player]) or 0
+end
+
+-- Wipe a player's suspicion across ALL cannibals (called on Lose). Each then
+-- walks home, since nothing threatens it any more.
+function GazeService:ResetPlayer(player: Player)
+	for _, perNpc in pairs(self._susp) do
+		perNpc[player] = 0
+	end
 end
 
 -- Update suspicion for every player x cannibal pair, then pose each cannibal.
@@ -152,6 +161,9 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 		st.waistBase = waist.C0
 		st.hum = npc:FindFirstChildOfClass("Humanoid")
 		st.startPos = nroot.Position
+		st.startCFrame = nroot.CFrame
+		st.lastPos = nroot.Position
+		st.lastProgress = t
 	end
 
 	local driverChar = driver and driver.Character
@@ -181,44 +193,50 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 		waistTarget = CFrame.Angles(0, yaw, 0)
 	end
 
-	-- STAGE 4 has teeth: he comes for you. Drop below 1.0 and he walks back —
-	-- the same dance, one floor up.
-	if s >= GazeConfig.STAGE_4 then
-		st.chasing = true
-	end
-	if st.chasing then
-		neckTarget = CFrame.identity
-		waistTarget = CFrame.identity
-		local hum = st.hum
-		if s >= GazeConfig.STAGE_4 and driver then
-			-- chase: refresh MoveTo toward the driver every 0.4 s (no pathfinding)
-			if t - st.lastMove >= 0.4 then
-				st.lastMove = t
-				if hum and target then
-					hum:MoveTo(Vector3.new(target.X, nroot.Position.Y, target.Z))
-				end
-			end
-			-- caught?
-			local dChar = driver.Character
-			local dRoot = dChar and dChar:FindFirstChild("HumanoidRootPart")
-			if dRoot and (nroot.Position - dRoot.Position).Magnitude < 4.5 then
-				self._session:Lose(driver)
-				st.chasing = false
-				local perNpc = self._susp[npc]
-				if perNpc then
-					perNpc[driver] = 0
-				end
-			end
-		else
-			-- suspicion fell: return to the starting spot
-			if hum then
-				hum:MoveTo(st.startPos)
-			end
-			local d = nroot.Position - st.startPos
-			if Vector3.new(d.X, 0, d.Z).Magnitude < 3 then
-				st.chasing = false
+	-- STAGE 4 has teeth: he comes for you. Below 1.0 he walks home — the same
+	-- dance, one floor up. He never strays more than 120 studs from home.
+	local homeVec = Vector3.new(nroot.Position.X - st.startPos.X, 0, nroot.Position.Z - st.startPos.Z)
+	local homeDist = homeVec.Magnitude
+	local strayed = homeDist > 120
+	local hum = st.hum
+	local walking = false
+
+	if s >= GazeConfig.STAGE_4 and driver and not strayed then
+		-- CHASE: refresh MoveTo toward the driver every 0.4 s (no pathfinding)
+		walking = true
+		if t - st.lastMove >= 0.4 then
+			st.lastMove = t
+			if hum and target then
+				hum:MoveTo(Vector3.new(target.X, nroot.Position.Y, target.Z))
 			end
 		end
+		local dChar = driver.Character
+		local dRoot = dChar and dChar:FindFirstChild("HumanoidRootPart")
+		if dRoot and (nroot.Position - dRoot.Position).Magnitude < 4.5 then
+			-- Lose() zeroes this player's suspicion across ALL cannibals
+			self._session:Lose(driver)
+		end
+	elseif homeDist > 3 then
+		-- RETURN HOME: chase ended, caught, calmed, or strayed too far
+		walking = true
+		if hum then
+			hum:MoveTo(st.startPos)
+		end
+	end
+
+	if walking then
+		neckTarget = CFrame.identity
+		waistTarget = CFrame.identity
+	end
+
+	-- watchdog: stuck (no progress) while walking home for >5 s -> hard reset
+	if (nroot.Position - st.lastPos).Magnitude > 1 then
+		st.lastPos = nroot.Position
+		st.lastProgress = t
+	end
+	if walking and homeDist > 3 and (t - st.lastProgress) > 5 then
+		nroot.CFrame = st.startCFrame
+		st.lastProgress = t
 	end
 
 	local alpha = 1 - math.exp(-dt / 0.45) -- ~1.5 s settle

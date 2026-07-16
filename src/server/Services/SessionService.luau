@@ -43,10 +43,13 @@ function SessionService:Lose(player: Player)
 	end
 	-- the clay stays on the island: wetness 0
 	self._pigment:Reset(player)
+	-- every cannibal forgets this player and walks home (fixes the frozen-chaser)
+	self._gaze:ResetPlayer(player)
 end
 
 function SessionService:Start()
 	self._pigment = ServiceRegistry.get("PigmentService")
+	self._gaze = ServiceRegistry.get("GazeService")
 	local MarkerService = ServiceRegistry.get("MarkerService")
 
 	-- the wreck: bank point on the Extraction marker (same spot as spawn — you

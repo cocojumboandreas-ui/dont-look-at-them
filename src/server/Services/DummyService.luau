@@ -58,7 +58,7 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = a
 end
 
-local function build(cf: CFrame): Model
+local function build(cf: CFrame, family: string): Model
 	local model = Instance.new("Model")
 	model.Name = "Cannibal"
 
@@ -113,10 +113,15 @@ local function build(cf: CFrame): Model
 	weld(lower, lLeg)
 	weld(lower, rLeg)
 
-	model:SetAttribute("Family", FAMILY)
+	model:SetAttribute("Family", family)
 	CollectionService:AddTag(model, "Cannibal")
 	model.Parent = Workspace
 	return model
+end
+
+-- Spawn a cannibal of a family at a CFrame. Reusable (lair + TEMP poligon).
+function DummyService:SpawnCannibal(family: string, cf: CFrame): Model
+	return build(cf, family)
 end
 
 function DummyService:Start()
@@ -138,7 +143,7 @@ function DummyService:Start()
 	local sx, sz = entrance.Position.X + 6, entrance.Position.Z
 	local y = groundYAt(sx, sz)
 	local cf = CFrame.new(sx, y + 2.6, sz) * CFrame.Angles(0, FACING_YAW, 0)
-	build(cf)
+	build(cf, FAMILY)
 	print(string.format("[DummyService] Kanibal (%s) przy %s @ (%.0f, %.1f, %.0f)", FAMILY, entrance.Name, sx, y + 2.6, sz))
 end
 

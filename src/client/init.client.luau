@@ -12,6 +12,7 @@ local player = Players.LocalPlayer
 player.CameraMode = Enum.CameraMode.LockFirstPerson
 
 local takePhoto = ReplicatedStorage:WaitForChild("TakePhoto")
+local setSprint = ReplicatedStorage:WaitForChild("SetSprint")
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
@@ -19,6 +20,14 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 	if input.KeyCode == Enum.KeyCode.E then
 		takePhoto:FireServer()
+	elseif input.KeyCode == Enum.KeyCode.LeftShift then
+		setSprint:FireServer(true) -- "I want to run"; the server decides the speed
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.LeftShift then
+		setSprint:FireServer(false)
 	end
 end)
 
