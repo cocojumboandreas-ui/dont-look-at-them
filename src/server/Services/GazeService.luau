@@ -29,8 +29,13 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
-local function looksAt(fromLook: Vector3, dir: Vector3): boolean
-	return flat(fromLook).Unit:Dot(flat(dir).Unit) > GazeConfig.GAZE_DOT
+local function looksAt(fromLook: Vector3, dir: Vector3, dot: number): boolean
+	return flat(fromLook).Unit:Dot(flat(dir).Unit) > dot
+end
+
+local function smoothstep(edge0: number, edge1: number, x: number): number
+	local tt = math.clamp((x - edge0) / (edge1 - edge0), 0, 1)
+	return tt * tt * (3 - 2 * tt)
 end
 
 -- Line of sight: ray from player's head to cannibal's head, excluding the
@@ -189,10 +194,12 @@ function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
 			local susp = perNpc[player] or 0
 			if phrp and phead then
 				local toNpc = flat(nroot.Position - phrp.Position)
-				local inRange = toNpc.Magnitude < GazeConfig.GAZE_RANGE
-				local vis = inRange and visible(phead.Position, nhead.Position, char :: Model, npc)
-				local iLook = looksAt(phrp.CFrame.LookVector, toNpc)
-				local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position)
+				local dist = toNpc.Magnitude
+				local vis = dist < GazeConfig.GAZE_RANGE
+					and visible(phead.Position, nhead.Position, char :: Model, npc)
+				-- staring is a tight ACT; being seen is his wide peripheral vision
+				local iLook = looksAt(phrp.CFrame.LookVector, toNpc, GazeConfig.PLAYER_GAZE_DOT)
+				local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position, GazeConfig.NPC_SEE_DOT)
 				local onWidziMnie = heLooks and vis
 				local rise = 0
 				if iLook and vis then
@@ -202,6 +209,9 @@ function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
 					local dryness = 1 - self._pigment:GetWetness(player)
 					rise += dryness * PigmentConfig.PASSIVE_MAX
 				end
+				-- distance weight (both terms): from 80 studs he can't see your eyes;
+				-- the tension lives up close. Lets you approach and aim from afar.
+				rise *= 1 - smoothstep(GazeConfig.GAZE_NEAR, GazeConfig.GAZE_RANGE, dist)
 				susp += (rise > 0) and (rise * dt) or (-GazeConfig.DECAY * dt)
 			else
 				susp -= GazeConfig.DECAY * dt

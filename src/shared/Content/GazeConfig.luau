@@ -4,8 +4,13 @@
 
 return {
 	-- Looking detection (server reads HumanoidRootPart.LookVector — authoritative)
-	GAZE_DOT = 0.85, -- cos of half-cone (~32 deg): dot above this = "looking at"
+	GAZE_DOT = 0.85, -- photo "in frame" cone (~32 deg half-angle); see CameraService
 	GAZE_RANGE = 80, -- studs; beyond this, looking does nothing
+	GAZE_NEAR = 15, -- studs; at/under this, full weight. Between NEAR..RANGE it fades.
+
+	-- Two DIFFERENT things, two cones:
+	PLAYER_GAZE_DOT = 0.94, -- ~20 deg. Staring is an ACT — he's near screen centre.
+	NPC_SEE_DOT = 0.80, -- ~74 deg. He has peripheral vision — being seen is passive.
 
 	-- Suspicion accrual (per second) — tuned for the "dance":
 	--   0 -> STAGE_1 in ~2.1s (time to frame); 0 -> 1.0 pure staring ~8.3s;
