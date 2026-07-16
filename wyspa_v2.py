@@ -416,6 +416,35 @@ def place_markers():
     return made
 
 
+def export_markers():
+    """Wypluwa markers.json obok PNG-ow — kontrakt tagow dla Studio.
+    x,y,z = surowe wspolrzedne Blendera (Z-up). Studio robi swoja
+    konwersje osi + raycast na Y. Terrain odfiltrowany: to mesh gruntu,
+    nie punktowy marker."""
+    import json
+    # matrix_world jest leniwy: tuz po utworzeniu empties bywa zerowy,
+    # dopoki depsgraph sie nie przeliczy. Wymusz update przed odczytem.
+    bpy.context.view_layer.update()
+    data = []
+    for obj in bpy.data.objects:
+        tag = obj.get("rbx_tag")
+        if tag and tag != "Terrain":
+            loc = obj.matrix_world.translation
+            data.append({
+                "name": obj.name,
+                "tag": tag,
+                "x": round(float(loc.x), 3),
+                "y": round(float(loc.y), 3),
+                "z": round(float(loc.z), 3),
+            })
+    data.sort(key=lambda o: (o["tag"], o["name"]))
+    path = EXPORT_DIR + "markers.json"
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    print(f"[+] markers.json: {len(data)} markerow -> {path}")
+    return data
+
+
 # ============================================================
 # EKSPORT PNG
 # ============================================================
@@ -467,6 +496,8 @@ def main():
 
     m = place_markers()
     print(f"[+] Markery: {len(m)}")
+
+    export_markers()
 
     hlo, hhi = _export_png("Wyspa_Heightmap", "wyspa_heightmap.png",
                            HEIGHTMAP_RES, height_at)
