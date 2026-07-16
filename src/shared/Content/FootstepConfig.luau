@@ -9,9 +9,9 @@
 
 return {
 	byMaterial = {
-		Grass = "", -- szelest trawy
-		Sand = "", -- chrzest piachu
-		Rock = "", -- kamien (teren skalny / Slate rdzen Mchu)
+		Grass = "rbxassetid://135037154891351", -- szelest trawy (footstep grass 4, 0.38s)
+		Sand = "rbxassetid://84209465430801", -- chrzest piachu (HL2 Sand footstep 1, 0.34s)
+		Rock = "", -- kamien = default (brzmi jak beton, wg decyzji Andreasa)
 	},
-	default = "rbxasset://sounds/action_footsteps_plastic.mp3", -- engine built-in fallback
+	default = "rbxasset://sounds/action_footsteps_plastic.mp3", -- engine built-in (concrete-like)
 }
