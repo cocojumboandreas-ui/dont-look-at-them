@@ -146,30 +146,82 @@ readJournal.OnClientEvent:Connect(function()
 	end)
 end)
 
--- ============================ footsteps (player) ============================
--- Material differentiation by REPOINTING the engine's built-in Running sound —
--- no second sound, no double step. Ids come from the shared table Andreas fills;
--- empty entries keep Running's default. NPC footsteps are the server's job.
+-- ==================== player movement audio ====================
+-- We drive the player's footsteps + swim sound OURSELVES. The engine's Running
+-- loop pitches its sample to ~1.85x and overwrites our SoundId (that's why steps
+-- felt too short), and its Swimming is near-silent — so we MUTE both every frame
+-- and play our own: discrete steps per material at natural pace, and an audible
+-- swim loop. Splash-on-entry and Landing stay with the engine.
+local RunService = game:GetService("RunService")
 local FootstepConfig = require(ReplicatedStorage.Shared.Content.FootstepConfig)
 
-local function bindFootsteps(char: Model)
-	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid")
+local function soundIdFor(mat: Enum.Material): string
+	local id = FootstepConfig.byMaterial[mat.Name]
+	return (id and id ~= "") and id or FootstepConfig.default
+end
+
+local function bindMovementAudio(char: Model)
+	local hum = char:WaitForChild("Humanoid") :: Humanoid
 	local hrp = char:WaitForChild("HumanoidRootPart")
-	local running = hrp:WaitForChild("Running", 5) :: Sound? -- made by RbxCharacterSounds
-	if not running then
-		return
-	end
-	local function apply()
-		local id = FootstepConfig.byMaterial[hum.FloorMaterial.Name]
-		running.SoundId = (id and id ~= "") and id or FootstepConfig.default
-	end
-	apply()
-	hum:GetPropertyChangedSignal("FloorMaterial"):Connect(apply)
+	local engineRun = hrp:WaitForChild("Running", 5) :: Sound?
+	local engineSwim = hrp:WaitForChild("Swimming", 5) :: Sound?
+
+	local step = Instance.new("Sound")
+	step.Name = "MatStep"
+	step.Volume = 0.75
+	step.Parent = hrp
+
+	local swim = Instance.new("Sound")
+	swim.Name = "SwimLoop"
+	swim.SoundId = FootstepConfig.swim
+	swim.Looped = true
+	swim.Volume = 1
+	swim.Parent = hrp
+
+	local acc = 0
+	local conn
+	conn = RunService.Heartbeat:Connect(function(dt)
+		if not hrp.Parent then
+			conn:Disconnect()
+			return
+		end
+		-- keep the engine's Running/Swimming muted (it rewrites Volume each frame)
+		if engineRun then
+			engineRun.Volume = 0
+		end
+		if engineSwim then
+			engineSwim.Volume = 0
+		end
+
+		if hum:GetState() == Enum.HumanoidStateType.Swimming then
+			if not swim.IsPlaying then
+				swim:Play()
+			end
+			acc = 0
+			return
+		end
+		if swim.IsPlaying then
+			swim:Stop()
+		end
+
+		local moving = hum.FloorMaterial ~= Enum.Material.Air and hrp.AssemblyLinearVelocity.Magnitude > 2
+		if moving then
+			acc += dt
+			local cadence = (hum.WalkSpeed > 18) and 0.3 or 0.45 -- sprint vs walk
+			if acc >= cadence then
+				acc = 0
+				step.SoundId = soundIdFor(hum.FloorMaterial)
+				step:Play()
+			end
+		else
+			acc = 0
+		end
+	end)
 end
 
 if player.Character then
-	bindFootsteps(player.Character)
+	bindMovementAudio(player.Character)
 end
-player.CharacterAdded:Connect(bindFootsteps)
+player.CharacterAdded:Connect(bindMovementAudio)
 
 print("[Client] booted (LPM = zdjecie, Shift = bieg, E = uzyj)")

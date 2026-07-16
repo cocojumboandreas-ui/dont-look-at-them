@@ -14,4 +14,5 @@ return {
 		Rock = "", -- kamien = default (brzmi jak beton, wg decyzji Andreasa)
 	},
 	default = "rbxasset://sounds/action_footsteps_plastic.mp3", -- engine built-in (concrete-like)
+	swim = "rbxassetid://134896833025703", -- audible swim loop (CharacterAudio-Swim-loop, 4.7s)
 }
