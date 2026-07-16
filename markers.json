@@ -1,163 +1,174 @@
-[
-  {
-    "name": "CampFire_01",
-    "tag": "CampFire",
-    "x": -0.0,
-    "y": -1344.92,
-    "z": 6.0
+{
+  "meta": {
+    "seed": 20260715,
+    "island_size": 4000.0,
+    "coast_lobe_scale": 0.9,
+    "coast_lobe_amp": 0.52,
+    "coast_cove_scale": 2.4,
+    "coast_cove_amp": 0.26,
+    "generated_at": "2026-07-16T15:00:57+02:00"
   },
-  {
-    "name": "Core_Mech_01",
-    "tag": "Core_Mech",
-    "x": 0.0,
-    "y": 0.0,
-    "z": 80.0
-  },
-  {
-    "name": "Expedition_Camera_01",
-    "tag": "Expedition_Camera",
-    "x": 1183.514,
-    "y": -426.389,
-    "z": 34.0
-  },
-  {
-    "name": "Expedition_Camp_01",
-    "tag": "Expedition_Camp",
-    "x": 1149.514,
-    "y": -418.389,
-    "z": 34.0
-  },
-  {
-    "name": "Expedition_Journal_01",
-    "tag": "Expedition_Journal",
-    "x": 1167.514,
-    "y": -406.389,
-    "z": 34.0
-  },
-  {
-    "name": "Expedition_Remains_01",
-    "tag": "Expedition_Remains",
-    "x": 1195.514,
-    "y": -392.389,
-    "z": 34.0
-  },
-  {
-    "name": "Extraction_01",
-    "tag": "Extraction",
-    "x": 40.0,
-    "y": -1319.92,
-    "z": 6.0
-  },
-  {
-    "name": "Lair_Entrance_Ochra_03",
-    "tag": "Lair_Entrance",
-    "x": -816.953,
-    "y": -297.347,
-    "z": 34.0
-  },
-  {
-    "name": "Lair_Entrance_Popiol_02",
-    "tag": "Lair_Entrance",
-    "x": 532.117,
-    "y": 759.941,
-    "z": 34.0
-  },
-  {
-    "name": "Lair_Entrance_Sol_01",
-    "tag": "Lair_Entrance",
-    "x": -865.854,
-    "y": 865.854,
-    "z": 34.007
-  },
-  {
-    "name": "PigmentPit_Ochra_03",
-    "tag": "PigmentPit",
-    "x": -962.189,
-    "y": -350.208,
-    "z": 34.0
-  },
-  {
-    "name": "PigmentPit_Popiol_02",
-    "tag": "PigmentPit",
-    "x": 626.715,
-    "y": 895.042,
-    "z": 34.0
-  },
-  {
-    "name": "PigmentPit_Sol_01",
-    "tag": "PigmentPit",
-    "x": -1019.784,
-    "y": 1019.784,
-    "z": 34.0
-  },
-  {
-    "name": "TunnelMouth_01",
-    "tag": "TunnelMouth",
-    "x": 251.141,
-    "y": 67.293,
-    "z": 47.788
-  },
-  {
-    "name": "TunnelMouth_02",
-    "tag": "TunnelMouth",
-    "x": 67.293,
-    "y": 251.141,
-    "z": 47.563
-  },
-  {
-    "name": "TunnelMouth_03",
-    "tag": "TunnelMouth",
-    "x": -183.848,
-    "y": 183.848,
-    "z": 41.287
-  },
-  {
-    "name": "TunnelMouth_04",
-    "tag": "TunnelMouth",
-    "x": -251.141,
-    "y": -67.293,
-    "z": 42.224
-  },
-  {
-    "name": "TunnelMouth_05",
-    "tag": "TunnelMouth",
-    "x": -67.293,
-    "y": -251.141,
-    "z": 47.565
-  },
-  {
-    "name": "TunnelMouth_06",
-    "tag": "TunnelMouth",
-    "x": 183.848,
-    "y": -183.848,
-    "z": 48.91
-  },
-  {
-    "name": "Zone_Expedition_04",
-    "tag": "Zone_Expedition",
-    "x": 1149.514,
-    "y": -418.389,
-    "z": 34.0
-  },
-  {
-    "name": "Zone_Ochra_03",
-    "tag": "Zone_Ochra",
-    "x": -907.725,
-    "y": -330.385,
-    "z": 34.0
-  },
-  {
-    "name": "Zone_Popiol_02",
-    "tag": "Zone_Popiol",
-    "x": 591.241,
-    "y": 844.379,
-    "z": 34.0
-  },
-  {
-    "name": "Zone_Sol_01",
-    "tag": "Zone_Sol",
-    "x": -962.06,
-    "y": 962.06,
-    "z": 34.0
-  }
-]
+  "markers": [
+    {
+      "name": "CampFire_01",
+      "tag": "CampFire",
+      "x": -0.0,
+      "y": -1344.92,
+      "z": 6.0
+    },
+    {
+      "name": "Core_Mech_01",
+      "tag": "Core_Mech",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 80.0
+    },
+    {
+      "name": "Expedition_Camera_01",
+      "tag": "Expedition_Camera",
+      "x": 1183.514,
+      "y": -426.389,
+      "z": 34.0
+    },
+    {
+      "name": "Expedition_Camp_01",
+      "tag": "Expedition_Camp",
+      "x": 1149.514,
+      "y": -418.389,
+      "z": 34.0
+    },
+    {
+      "name": "Expedition_Journal_01",
+      "tag": "Expedition_Journal",
+      "x": 1167.514,
+      "y": -406.389,
+      "z": 34.0
+    },
+    {
+      "name": "Expedition_Remains_01",
+      "tag": "Expedition_Remains",
+      "x": 1195.514,
+      "y": -392.389,
+      "z": 34.0
+    },
+    {
+      "name": "Extraction_01",
+      "tag": "Extraction",
+      "x": 40.0,
+      "y": -1319.92,
+      "z": 6.0
+    },
+    {
+      "name": "Lair_Entrance_Ochra_03",
+      "tag": "Lair_Entrance",
+      "x": -816.953,
+      "y": -297.347,
+      "z": 34.0
+    },
+    {
+      "name": "Lair_Entrance_Popiol_02",
+      "tag": "Lair_Entrance",
+      "x": 532.117,
+      "y": 759.941,
+      "z": 34.0
+    },
+    {
+      "name": "Lair_Entrance_Sol_01",
+      "tag": "Lair_Entrance",
+      "x": -865.854,
+      "y": 865.854,
+      "z": 34.007
+    },
+    {
+      "name": "PigmentPit_Ochra_03",
+      "tag": "PigmentPit",
+      "x": -962.189,
+      "y": -350.208,
+      "z": 34.0
+    },
+    {
+      "name": "PigmentPit_Popiol_02",
+      "tag": "PigmentPit",
+      "x": 626.715,
+      "y": 895.042,
+      "z": 34.0
+    },
+    {
+      "name": "PigmentPit_Sol_01",
+      "tag": "PigmentPit",
+      "x": -1019.784,
+      "y": 1019.784,
+      "z": 34.0
+    },
+    {
+      "name": "TunnelMouth_01",
+      "tag": "TunnelMouth",
+      "x": 251.141,
+      "y": 67.293,
+      "z": 47.788
+    },
+    {
+      "name": "TunnelMouth_02",
+      "tag": "TunnelMouth",
+      "x": 67.293,
+      "y": 251.141,
+      "z": 47.563
+    },
+    {
+      "name": "TunnelMouth_03",
+      "tag": "TunnelMouth",
+      "x": -183.848,
+      "y": 183.848,
+      "z": 41.287
+    },
+    {
+      "name": "TunnelMouth_04",
+      "tag": "TunnelMouth",
+      "x": -251.141,
+      "y": -67.293,
+      "z": 42.224
+    },
+    {
+      "name": "TunnelMouth_05",
+      "tag": "TunnelMouth",
+      "x": -67.293,
+      "y": -251.141,
+      "z": 47.565
+    },
+    {
+      "name": "TunnelMouth_06",
+      "tag": "TunnelMouth",
+      "x": 183.848,
+      "y": -183.848,
+      "z": 48.91
+    },
+    {
+      "name": "Zone_Expedition_04",
+      "tag": "Zone_Expedition",
+      "x": 1149.514,
+      "y": -418.389,
+      "z": 34.0
+    },
+    {
+      "name": "Zone_Ochra_03",
+      "tag": "Zone_Ochra",
+      "x": -907.725,
+      "y": -330.385,
+      "z": 34.0
+    },
+    {
+      "name": "Zone_Popiol_02",
+      "tag": "Zone_Popiol",
+      "x": 591.241,
+      "y": 844.379,
+      "z": 34.0
+    },
+    {
+      "name": "Zone_Sol_01",
+      "tag": "Zone_Sol",
+      "x": -962.06,
+      "y": 962.06,
+      "z": 34.0
+    }
+  ]
+}

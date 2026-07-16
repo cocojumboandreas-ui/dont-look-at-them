@@ -418,31 +418,46 @@ def place_markers():
 
 def export_markers():
     """Wypluwa markers.json obok PNG-ow — kontrakt tagow dla Studio.
+    meta = odcisk generacji (czytany Z ZYWYCH globali modulu, nie wpisany):
+    kazda przyszla sesja porownuje meta z terenem zamiast zgadywac.
     x,y,z = surowe wspolrzedne Blendera (Z-up). Studio robi swoja
     konwersje osi + raycast na Y. Terrain odfiltrowany: to mesh gruntu,
     nie punktowy marker."""
     import json
+    import datetime
     # matrix_world jest leniwy: tuz po utworzeniu empties bywa zerowy,
     # dopoki depsgraph sie nie przeliczy. Wymusz update przed odczytem.
     bpy.context.view_layer.update()
-    data = []
+    markers = []
     for obj in bpy.data.objects:
         tag = obj.get("rbx_tag")
         if tag and tag != "Terrain":
             loc = obj.matrix_world.translation
-            data.append({
+            markers.append({
                 "name": obj.name,
                 "tag": tag,
                 "x": round(float(loc.x), 3),
                 "y": round(float(loc.y), 3),
                 "z": round(float(loc.z), 3),
             })
-    data.sort(key=lambda o: (o["tag"], o["name"]))
+    markers.sort(key=lambda o: (o["tag"], o["name"]))
+    payload = {
+        "meta": {
+            "seed": SEED,
+            "island_size": ISLAND_SIZE,
+            "coast_lobe_scale": COAST_LOBE_SCALE,
+            "coast_lobe_amp": COAST_LOBE_AMP,
+            "coast_cove_scale": COAST_COVE_SCALE,
+            "coast_cove_amp": COAST_COVE_AMP,
+            "generated_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        },
+        "markers": markers,
+    }
     path = EXPORT_DIR + "markers.json"
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    print(f"[+] markers.json: {len(data)} markerow -> {path}")
-    return data
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    print(f"[+] markers.json: {len(markers)} markerow + meta (seed {SEED}) -> {path}")
+    return payload
 
 
 # ============================================================
