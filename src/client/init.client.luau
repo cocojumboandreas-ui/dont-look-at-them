@@ -146,4 +146,30 @@ readJournal.OnClientEvent:Connect(function()
 	end)
 end)
 
+-- ============================ footsteps (player) ============================
+-- Material differentiation by REPOINTING the engine's built-in Running sound —
+-- no second sound, no double step. Ids come from the shared table Andreas fills;
+-- empty entries keep Running's default. NPC footsteps are the server's job.
+local FootstepConfig = require(ReplicatedStorage.Shared.Content.FootstepConfig)
+
+local function bindFootsteps(char: Model)
+	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid")
+	local hrp = char:WaitForChild("HumanoidRootPart")
+	local running = hrp:WaitForChild("Running", 5) :: Sound? -- made by RbxCharacterSounds
+	if not running then
+		return
+	end
+	local function apply()
+		local id = FootstepConfig.byMaterial[hum.FloorMaterial.Name]
+		running.SoundId = (id and id ~= "") and id or FootstepConfig.default
+	end
+	apply()
+	hum:GetPropertyChangedSignal("FloorMaterial"):Connect(apply)
+end
+
+if player.Character then
+	bindFootsteps(player.Character)
+end
+player.CharacterAdded:Connect(bindFootsteps)
+
 print("[Client] booted (LPM = zdjecie, Shift = bieg, E = uzyj)")
