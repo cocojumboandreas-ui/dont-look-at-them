@@ -7,10 +7,14 @@ return {
 	GAZE_DOT = 0.85, -- cos of half-cone (~32 deg): dot above this = "looking at"
 	GAZE_RANGE = 80, -- studs; beyond this, looking does nothing
 
-	-- Suspicion accrual (per second)
-	RISE_BASE = 0.35, -- you look at him
-	RISE_MUTUAL = 0.90, -- you look at him AND he looks back
-	DECAY = 0.12, -- you are not looking (falls SLOWLY, never snap to 0)
+	-- Suspicion accrual (per second) — tuned for the "dance":
+	--   0 -> STAGE_1 in ~2.1s (time to frame); 0 -> 1.0 pure staring ~8.3s;
+	--   0.50 -> 1.0 under mutual gaze ~1.7s (the reaction window: you see the
+	--   head turn and have 1.7s to look away). DECAY at half RISE_BASE so
+	--   repeated glances ACCUMULATE — you cannot spam looks.
+	RISE_BASE = 0.12, -- you look at him
+	RISE_MUTUAL = 0.30, -- you look at him AND he looks back
+	DECAY = 0.06, -- you are not looking (falls SLOWLY, never snap to 0)
 
 	-- Stage thresholds (suspicion 0..1) — the whole interface is his body
 	STAGE_1 = 0.25, -- interrupts idle, freezes
