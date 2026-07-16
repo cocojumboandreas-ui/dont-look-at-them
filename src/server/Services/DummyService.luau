@@ -124,27 +124,8 @@ function DummyService:SpawnCannibal(family: string, cf: CFrame): Model
 	return build(cf, family)
 end
 
-function DummyService:Start()
-	-- ask MarkerService (single owner of the marker contract) for this family's lair
-	local MarkerService = ServiceRegistry.get("MarkerService")
-	local entrance
-	for _, marker in ipairs(MarkerService:GetByTag("Lair_Entrance")) do
-		if marker.Name:find(FAMILY) then
-			entrance = marker
-			break
-		end
-	end
-	if not entrance then
-		print("[DummyService] brak markera Lair_Entrance dla rodziny " .. FAMILY .. " — nie stawiam manekina")
-		return
-	end
-
-	-- stand a few studs beside the entrance, seated on the actual terrain
-	local sx, sz = entrance.Position.X + 6, entrance.Position.Z
-	local y = groundYAt(sx, sz)
-	local cf = CFrame.new(sx, y + 2.6, sz) * CFrame.Angles(0, FACING_YAW, 0)
-	build(cf, FAMILY)
-	print(string.format("[DummyService] Kanibal (%s) przy %s @ (%.0f, %.1f, %.0f)", FAMILY, entrance.Name, sx, y + 2.6, sz))
-end
+-- No auto-spawn: DummyService is now just the reusable rig builder. CampService
+-- (and, temporarily, tests) drive spawning via SpawnCannibal. Kept groundYAt/
+-- FAMILY/FACING_YAW off the hot path — callers pass their own CFrame.
 
 return DummyService

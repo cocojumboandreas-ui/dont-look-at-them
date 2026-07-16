@@ -25,43 +25,6 @@ local function terrainY(x: number, z: number): number
 	return hit and hit.Position.Y or 0
 end
 
--- Smoke as GEOMETRY (particles/small parts do not stream in from 2300 studs) and
--- flagged Persistent so it survives streaming and is visible from the beach.
-local function buildSmoke(marker: BasePart)
-	local gy = terrainY(marker.Position.X, marker.Position.Z)
-	local model = Instance.new("Model")
-	model.Name = "SmokePopiol"
-	local part = Instance.new("Part")
-	part.Name = "Slup"
-	part.Size = Vector3.new(60, 700, 60)
-	part.Position = Vector3.new(marker.Position.X, gy + 350, marker.Position.Z) -- base on ground, 700 tall
-	part.Color = Color3.fromRGB(40, 38, 36)
-	part.Transparency = 0.75
-	part.Material = Enum.Material.SmoothPlastic
-	part.CanCollide = false
-	part.CastShadow = false
-	part.Anchored = true
-	part.Parent = model
-	model.PrimaryPart = part
-	model.Parent = Workspace
-
-	local ok = pcall(function()
-		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	end)
-	if not ok then
-		local function persist(p: Player)
-			pcall(function()
-				model:AddPersistentPlayer(p)
-			end)
-		end
-		for _, p in ipairs(Players:GetPlayers()) do
-			persist(p)
-		end
-		Players.PlayerAdded:Connect(persist)
-	end
-	return part, gy
-end
-
 local function newAnchored(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -107,16 +70,9 @@ end
 function IntroService:Start()
 	local MarkerService = ServiceRegistry.get("MarkerService")
 
-	-- 1. smoke over Popiol's zone
-	local zone = MarkerService:GetOne("Zone_Popiol_02")
-	if not zone then
-		warn("[IntroService] brak Zone_Popiol_02 — nie stawiam dymu")
-	else
-		buildSmoke(zone)
-		print("[IntroService] slup dymu nad Zone_Popiol_02")
-	end
+	-- (smoke rectangle removed — CampService emits particle smoke over the ritual fire)
 
-	-- 2. dead researcher beside the wreck (wreck sits 12 studs +X of Extraction)
+	-- dead researcher beside the wreck (wreck sits 12 studs +X of Extraction)
 	local ex = MarkerService:GetOne("Extraction_01")
 	if not ex then
 		warn("[IntroService] brak Extraction_01 — nie stawiam badacza")
