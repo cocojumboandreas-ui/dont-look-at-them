@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
 local GazeConfig = require(ReplicatedStorage.Shared.Content.GazeConfig)
+local PigmentConfig = require(ReplicatedStorage.Shared.Content.PigmentConfig)
 
 local GazeService = ServiceRegistry.register({ Name = "GazeService" })
 
@@ -95,15 +96,27 @@ function GazeService:_step(dt: number)
 
 			if phrp and phead then
 				local toNpc = flat(nroot.Position - phrp.Position)
-				local dist = toNpc.Magnitude
+				local inRange = toNpc.Magnitude < GazeConfig.GAZE_RANGE
+				local vis = inRange and visible(phead.Position, nhead.Position, char :: Model, npc)
 				local iLook = looksAt(phrp.CFrame.LookVector, toNpc)
-				local inRange = dist < GazeConfig.GAZE_RANGE
-				local seen = inRange and iLook and visible(phead.Position, nhead.Position, char :: Model, npc)
+				-- does HE see me? his head LookVector toward me + line of sight + range
+				local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position)
+				local onWidziMnie = heLooks and vis
 
-				if seen then
-					-- does HE look back? (his head LookVector toward me)
-					local heLooks = looksAt(nhead.CFrame.LookVector, phrp.Position - nroot.Position)
-					susp += (heLooks and GazeConfig.RISE_MUTUAL or GazeConfig.RISE_BASE) * dt
+				local rise = 0
+				if iLook and vis then
+					-- looking at him raises suspicion (faster if he looks back)
+					rise += onWidziMnie and GazeConfig.RISE_MUTUAL or GazeConfig.RISE_BASE
+				end
+				if onWidziMnie then
+					-- PASSIVE: he sees you and your clay has dried -> you read as a stranger,
+					-- even if you are NOT looking. Fresh clay (wetness 1) zeroes this out.
+					local dryness = 1 - self._pigment:GetWetness(player)
+					rise += dryness * PigmentConfig.PASSIVE_MAX
+				end
+
+				if rise > 0 then
+					susp += rise * dt
 				else
 					susp -= GazeConfig.DECAY * dt
 				end
@@ -178,6 +191,7 @@ function GazeService:_pose(npc: Model, nroot: BasePart, s: number, driver: Playe
 end
 
 function GazeService:Start()
+	self._pigment = ServiceRegistry.get("PigmentService")
 	RunService.Heartbeat:Connect(function(dt)
 		-- guard the whole step so one bad frame never kills the loop
 		local ok, err = pcall(function()

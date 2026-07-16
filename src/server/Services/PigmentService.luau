@@ -1,0 +1,85 @@
+--!strict
+-- PigmentService — the clay disguise. Apply paints you a family colour at full
+-- wetness; wetness decays to 0 over DRY_TIME. The clock is the drying: you read
+-- it ON YOURSELF as the colour fades. No UI.
+--
+-- Wetness is consumed by GazeService as a suspicion MULTIPLIER (dry = exposed).
+-- (No custom rig yet, so we tint the default R15 body parts.)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
+local PigmentConfig = require(ReplicatedStorage.Shared.Content.PigmentConfig)
+
+local PigmentService = ServiceRegistry.register({ Name = "PigmentService" })
+
+-- [player] = { family = string, start = number(os.clock) }
+PigmentService._data = {} :: { [Player]: { family: string, start: number } }
+
+local FAMILY_COLOR: { [string]: Color3 } = {
+	Ochra = PigmentConfig.COLOR_OCHRA,
+	Popiol = PigmentConfig.COLOR_POPIOL,
+	Sol = PigmentConfig.COLOR_SOL,
+	Mech = PigmentConfig.COLOR_MECH,
+}
+
+local BODY_PARTS = {
+	"Head", "UpperTorso", "LowerTorso",
+	"LeftUpperArm", "LeftLowerArm", "LeftHand",
+	"RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+	"RightUpperLeg", "RightLowerLeg", "RightFoot",
+}
+
+function PigmentService:Apply(player: Player, family: string)
+	assert(FAMILY_COLOR[family], "unknown family: " .. tostring(family))
+	self._data[player] = { family = family, start = os.clock() }
+end
+
+function PigmentService:GetWetness(player: Player): number
+	local d = self._data[player]
+	if not d then
+		return 0 -- no clay applied = bare skin = fully exposed
+	end
+	return math.clamp(1 - (os.clock() - d.start) / PigmentConfig.DRY_TIME, 0, 1)
+end
+
+function PigmentService:GetFamily(player: Player): string?
+	local d = self._data[player]
+	return d and d.family or nil
+end
+
+-- Tint the character toward the family colour by current wetness.
+function PigmentService:_paint(player: Player)
+	local d = self._data[player]
+	local char = player.Character
+	if not (d and char) then
+		return
+	end
+	local col = PigmentConfig.COLOR_SKIN:Lerp(FAMILY_COLOR[d.family], self:GetWetness(player))
+	for _, name in ipairs(BODY_PARTS) do
+		local part = char:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.Color = col
+		end
+	end
+end
+
+function PigmentService:Start()
+	RunService.Heartbeat:Connect(function()
+		for _, player in ipairs(Players:GetPlayers()) do
+			if self._data[player] then
+				pcall(function()
+					self:_paint(player)
+				end)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		self._data[player] = nil
+	end)
+end
+
+return PigmentService
