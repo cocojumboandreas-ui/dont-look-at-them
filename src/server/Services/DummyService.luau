@@ -8,8 +8,18 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
+local PigmentConfig = require(ReplicatedStorage.Shared.Content.PigmentConfig)
 
 local DummyService = ServiceRegistry.register({ Name = "DummyService" })
+
+-- torso + head wear the family's colour; limbs stay skin. A family-painted PLAYER
+-- looks the same — that's the point: you can't tell friend from cannibal by colour.
+local FAMILY_COLOR: { [string]: Color3 } = {
+	Ochra = PigmentConfig.COLOR_OCHRA,
+	Popiol = PigmentConfig.COLOR_POPIOL,
+	Sol = PigmentConfig.COLOR_SOL,
+	Mech = PigmentConfig.COLOR_MECH,
+}
 
 -- Which family this cannibal belongs to. Its position comes from the tagged
 -- Lair_Entrance marker (picked by name) — NO hardcoded coordinates.
@@ -62,8 +72,8 @@ local function build(cf: CFrame, family: string): Model
 	local model = Instance.new("Model")
 	model.Name = "Cannibal"
 
-	local skin = Color3.fromRGB(150, 135, 120)
-	local cloth = Color3.fromRGB(96, 84, 74)
+	local skin = PigmentConfig.COLOR_SKIN
+	local famCol = FAMILY_COLOR[family] or skin -- torso + head = family colour
 
 	local hrp = newPart("HumanoidRootPart", Vector3.new(2, 2, 1), skin, model)
 	hrp.Transparency = 1
@@ -71,20 +81,20 @@ local function build(cf: CFrame, family: string): Model
 	hrp.Massless = false
 	hrp.CFrame = cf
 
-	local lower = newPart("LowerTorso", Vector3.new(2, 0.9, 1), cloth, model)
+	local lower = newPart("LowerTorso", Vector3.new(2, 0.9, 1), famCol, model)
 	lower.CFrame = cf * CFrame.new(0, -0.05, 0)
-	local upper = newPart("UpperTorso", Vector3.new(2, 1.3, 1), cloth, model)
+	local upper = newPart("UpperTorso", Vector3.new(2, 1.3, 1), famCol, model)
 	upper.CFrame = cf * CFrame.new(0, 1.0, 0)
-	local head = newPart("Head", Vector3.new(1.3, 1.3, 1.3), skin, model)
+	local head = newPart("Head", Vector3.new(1.3, 1.3, 1.3), famCol, model)
 	head.CFrame = cf * CFrame.new(0, 2.3, 0)
 
 	local lArm = newPart("LeftUpperArm", Vector3.new(0.9, 1.9, 0.9), skin, model)
 	lArm.CFrame = upper.CFrame * CFrame.new(-1.45, -0.2, 0)
 	local rArm = newPart("RightUpperArm", Vector3.new(0.9, 1.9, 0.9), skin, model)
 	rArm.CFrame = upper.CFrame * CFrame.new(1.45, -0.2, 0)
-	local lLeg = newPart("LeftUpperLeg", Vector3.new(0.9, 1.9, 0.9), cloth, model)
+	local lLeg = newPart("LeftUpperLeg", Vector3.new(0.9, 1.9, 0.9), skin, model)
 	lLeg.CFrame = lower.CFrame * CFrame.new(-0.5, -1.35, 0)
-	local rLeg = newPart("RightUpperLeg", Vector3.new(0.9, 1.9, 0.9), cloth, model)
+	local rLeg = newPart("RightUpperLeg", Vector3.new(0.9, 1.9, 0.9), skin, model)
 	rLeg.CFrame = lower.CFrame * CFrame.new(0.5, -1.35, 0)
 
 	-- collidable base so the walking Humanoid stands on terrain
@@ -98,6 +108,9 @@ local function build(cf: CFrame, family: string): Model
 	hum.AutoRotate = true
 	hum.WalkSpeed = 14 -- a hair under the player's 16: escapable, not free
 	hum.HipHeight = 2.3
+	-- NO floating name/health over the head — a "Cannibal" tag would give the whole
+	-- game away, and names appear only on gaze (PlayerTagService), never by default.
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = model
 
 	model.PrimaryPart = hrp

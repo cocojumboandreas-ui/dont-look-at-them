@@ -25,13 +25,24 @@ local FAMILY_COLOR: { [string]: Color3 } = {
 	Mech = PigmentConfig.COLOR_MECH,
 }
 
-local BODY_PARTS = {
-	"Head", "UpperTorso", "LowerTorso",
+-- torso + head take the family colour; limbs stay skin — matches the cannibal
+-- rig, so a fully-painted player reads as one of them from a distance.
+local TORSO_HEAD = { "Head", "UpperTorso", "LowerTorso" }
+local LIMBS = {
 	"LeftUpperArm", "LeftLowerArm", "LeftHand",
 	"RightUpperArm", "RightLowerArm", "RightHand",
 	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
 	"RightUpperLeg", "RightLowerLeg", "RightFoot",
 }
+
+local function paintList(char: Model, list: { string }, color: Color3)
+	for _, name in ipairs(list) do
+		local part = char:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.Color = color
+		end
+	end
+end
 
 function PigmentService:Apply(player: Player, family: string)
 	assert(FAMILY_COLOR[family], "unknown family: " .. tostring(family))
@@ -59,12 +70,8 @@ function PigmentService:Reset(player: Player)
 	self._data[player] = nil
 	local char = player.Character
 	if char then
-		for _, name in ipairs(BODY_PARTS) do
-			local part = char:FindFirstChild(name)
-			if part and part:IsA("BasePart") then
-				part.Color = PigmentConfig.COLOR_SKIN
-			end
-		end
+		paintList(char, TORSO_HEAD, PigmentConfig.COLOR_SKIN)
+		paintList(char, LIMBS, PigmentConfig.COLOR_SKIN)
 	end
 end
 
@@ -76,12 +83,8 @@ function PigmentService:_paint(player: Player)
 		return
 	end
 	local col = PigmentConfig.COLOR_SKIN:Lerp(FAMILY_COLOR[d.family], self:GetWetness(player))
-	for _, name in ipairs(BODY_PARTS) do
-		local part = char:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.Color = col
-		end
-	end
+	paintList(char, TORSO_HEAD, col)
+	paintList(char, LIMBS, PigmentConfig.COLOR_SKIN) -- limbs always skin
 end
 
 function PigmentService:Start()

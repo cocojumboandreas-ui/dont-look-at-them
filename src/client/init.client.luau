@@ -224,4 +224,90 @@ if player.Character then
 end
 player.CharacterAdded:Connect(bindMovementAudio)
 
+-- ==================== player tags (name on gaze) ====================
+-- A friend's name shows ONLY when you look at them — the same 0.94 cone as staring,
+-- in range, with clear line of sight. Recognising is an act of risk. NOT a radar:
+-- occluded by walls/trees (AlwaysOnTop=false), never through, no arrows, no bars.
+local GazeConfig = require(ReplicatedStorage.Shared.Content.GazeConfig)
+local playerGui = player:WaitForChild("PlayerGui")
+local tagOf = {} -- [otherPlayer] = { gui, label }
+
+local function makeTag(other)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GazeName"
+	gui.Size = UDim2.fromOffset(220, 26)
+	gui.StudsOffset = Vector3.new(0, 3, 0)
+	gui.MaxDistance = GazeConfig.GAZE_RANGE
+	gui.AlwaysOnTop = false -- occluded by geometry; recognition, not a radar
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextTransparency = 1
+	label.Text = other.DisplayName
+	label.Parent = gui
+	gui.Parent = playerGui
+	return { gui = gui, label = label }
+end
+
+Players.PlayerRemoving:Connect(function(p)
+	local t = tagOf[p]
+	if t then
+		t.gui:Destroy()
+		tagOf[p] = nil
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	local myChar = player.Character
+	local myHead = myChar and myChar:FindFirstChild("Head")
+	local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not (myHead and myHRP) then
+		return
+	end
+	local look = workspace.CurrentCamera.CFrame.LookVector
+
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player then
+			local t = tagOf[other]
+			if not t then
+				t = makeTag(other)
+				tagOf[other] = t
+			end
+			local oc = other.Character
+			local ohead = oc and oc:FindFirstChild("Head")
+			local ohrp = oc and oc:FindFirstChild("HumanoidRootPart")
+			t.gui.Adornee = ohead
+
+			-- kill the default floating name/health: the ONLY name a friend gets is
+			-- ours, and only while looked at. Cheap compare, writes once per character.
+			local ohum = oc and oc:FindFirstChildOfClass("Humanoid")
+			if ohum and ohum.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then
+				ohum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+
+			local show = false
+			if ohead and ohrp then
+				local to = ohrp.Position - myHRP.Position
+				if to.Magnitude > 0.1 and to.Magnitude < GazeConfig.GAZE_RANGE
+					and look:Dot(to.Unit) > GazeConfig.PLAYER_GAZE_DOT then
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Exclude
+					rp.FilterDescendantsInstances = { myChar }
+					rp.IgnoreWater = true
+					local hit = workspace:Raycast(myHead.Position, ohead.Position - myHead.Position, rp)
+					show = hit ~= nil and hit.Instance:IsDescendantOf(oc)
+				end
+			end
+
+			-- fade in ~0.25 s, out ~0.6 s (slower out, so it doesn't flicker)
+			local targetT = show and 0.35 or 1
+			local a = 1 - math.exp(-dt / ((show and 0.25 or 0.6) * 0.4))
+			t.label.TextTransparency += (targetT - t.label.TextTransparency) * a
+		end
+	end
+end)
+
 print("[Client] booted (LPM = zdjecie, Shift = bieg, E = uzyj)")
