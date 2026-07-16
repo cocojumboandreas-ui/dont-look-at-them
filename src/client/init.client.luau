@@ -280,13 +280,7 @@ RunService.Heartbeat:Connect(function(dt)
 			local ohead = oc and oc:FindFirstChild("Head")
 			local ohrp = oc and oc:FindFirstChild("HumanoidRootPart")
 			t.gui.Adornee = ohead
-
-			-- kill the default floating name/health: the ONLY name a friend gets is
-			-- ours, and only while looked at. Cheap compare, writes once per character.
-			local ohum = oc and oc:FindFirstChildOfClass("Humanoid")
-			if ohum and ohum.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then
-				ohum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-			end
+			-- (default name/health billboards are killed server-side in PigmentService)
 
 			local show = false
 			if ohead and ohrp then

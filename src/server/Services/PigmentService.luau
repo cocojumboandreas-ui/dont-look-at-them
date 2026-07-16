@@ -87,7 +87,28 @@ function PigmentService:_paint(player: Player)
 	paintList(char, LIMBS, PigmentConfig.COLOR_SKIN) -- limbs always skin
 end
 
+-- No default name/health billboard over ANY player — identity is hidden by design;
+-- the only name a friend ever gets is via gaze (PlayerTagService). Done server-side
+-- and authoritatively so there's no per-client race and no flash on respawn.
+local function hideOverhead(player: Player)
+	local function apply(char: Model)
+		local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+		if hum and hum:IsA("Humanoid") then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		end
+	end
+	if player.Character then
+		apply(player.Character)
+	end
+	player.CharacterAdded:Connect(apply)
+end
+
 function PigmentService:Start()
+	for _, p in ipairs(Players:GetPlayers()) do
+		hideOverhead(p)
+	end
+	Players.PlayerAdded:Connect(hideOverhead)
+
 	RunService.Heartbeat:Connect(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			if self._data[player] then
