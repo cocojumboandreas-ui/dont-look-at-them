@@ -12,7 +12,8 @@ local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegist
 
 local PopiolCampService = ServiceRegistry.register({ Name = "PopiolCampService" })
 
-local FIRE_SOUND = "rbxassetid://113902996187875" -- Crackling_campfire 1, 1.00s loop
+local FIRE_SOUND = "rbxassetid://134868242817030" -- Fire_CampfireLoop2, ~3.75s loop
+-- (a 1.00s loop retriggered like gunfire; the "1-3 s" budget was for FOOTSTEPS)
 local FAMILY = "Popiol"
 
 local function terrainY(x: number, z: number): number
@@ -98,8 +99,8 @@ function PopiolCampService:Start()
 	folder.Name = "CampPopiol"
 	folder.Parent = Workspace
 
-	-- 4e: scorched ground (Grass -> Ground) in a box around the camp
-	local groundMat = Enum.Material.Ground
+	-- 4e: scorched ground (Grass -> Asphalt) in a box around the camp
+	local groundMat = Enum.Material.Asphalt
 	pcall(function()
 		local reg = Region3.new(
 			Vector3.new(center.X - 60, gy - 20, center.Z - 60),
@@ -159,8 +160,13 @@ function PopiolCampService:Start()
 		nSkull += scatter({ template = sp[(i % 2) + 1], count = 1, folder = folder, center = center, rMin = 18, rMax = 50, innerBias = true, keepClear = 8, tag = "Popiol_SkullPole" })
 	end
 	local nSpike = 0
-	for i = 1, 120 do
-		nSpike += scatter({ template = spikes[(i % 2) + 1], count = 1, folder = folder, center = center, rMin = 8, rMax = 55, keepClear = 8, tag = "Popiol_Spike" })
+	-- gradient: only a THIN scattering near the fire (r 8..25 ~15), the dense palisade
+	-- sits at the rim (r 25..55 ~105) — otherwise the cannibals drown in 120 even spikes.
+	for i = 1, 15 do
+		nSpike += scatter({ template = spikes[(i % 2) + 1], count = 1, folder = folder, center = center, rMin = 8, rMax = 25, keepClear = 8, tag = "Popiol_Spike" })
+	end
+	for i = 1, 105 do
+		nSpike += scatter({ template = spikes[(i % 2) + 1], count = 1, folder = folder, center = center, rMin = 25, rMax = 55, keepClear = 8, tag = "Popiol_Spike" })
 	end
 	local nScaf = scatter({ template = T:FindFirstChild("Scaffold_01"), count = 8, folder = folder, center = center, rMin = 25, rMax = 45, keepClear = 8, tag = "Popiol_Scaffold" })
 	local nBones = scatter({ template = T:FindFirstChild("Bones_01"), count = 25, folder = folder, center = center, rMin = 8, rMax = 25, keepClear = 8, tag = "Popiol_Bones" })
