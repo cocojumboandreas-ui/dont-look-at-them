@@ -38,6 +38,34 @@ local function smoothstep(edge0: number, edge1: number, x: number): number
 	return tt * tt * (3 - 2 * tt)
 end
 
+-- Threshold cues — you HEAR him notice you, no need to look. Placeholder voice is
+-- the engine's built-in "uuhhh" at falling pitch (Creator Store is auth-locked).
+local CUE_SOUND = "rbxasset://sounds/uuhhh.mp3"
+local CUE = {
+	[1] = { speed = 1.05, vol = 0.35 }, -- STAGE_1: a short quiet grunt ("heard something")
+	[2] = { speed = 0.75, vol = 0.55 }, -- STAGE_2: lower, clearer ("searching")
+	[4] = { speed = 0.45, vol = 1.0 }, -- STAGE_4: the scream (starts chasing)
+}
+
+local function playCue(hrp: BasePart, stage: number)
+	local c = CUE[stage]
+	if not c then
+		return
+	end
+	local snd = hrp:FindFirstChild("Cue") :: Sound?
+	if not snd then
+		snd = Instance.new("Sound")
+		snd.Name = "Cue"
+		snd.RollOffMode = Enum.RollOffMode.InverseTapered
+		snd.RollOffMaxDistance = 50
+		snd.Parent = hrp
+	end
+	snd.SoundId = CUE_SOUND
+	snd.PlaybackSpeed = c.speed
+	snd.Volume = c.vol
+	snd:Play()
+end
+
 -- Line of sight: ray from player's head to cannibal's head, excluding the
 -- player's own character. Visible only if the ray reaches the cannibal.
 local function visible(fromPos: Vector3, toPos: Vector3, playerChar: Model, npc: Model): boolean
@@ -68,6 +96,7 @@ local function getState(npc: Model): any
 			hum = nil, startPos = nil, startCFrame = nil,
 			lastMove = 0, lastPos = nil, lastProgress = 0,
 			chasing = false, chaseTarget = nil, chaseStart = 0, losLostAt = nil,
+			cued = 0, nextHeadTurn = 0, headYaw = 0, headReturnAt = nil,
 		}
 		GazeService._state[npc] = s
 	end
@@ -231,11 +260,51 @@ function GazeService:_updateCannibal(npc: Model, dt: number, t: number)
 			st.losLostAt = nil
 			st.lastMove = 0
 			perNpc[topPlayer] = 1.0
+			if st.cued < 4 then
+				playCue(nroot, 4) -- the scream
+			end
+			st.cued = 4
 		else
-			-- calm dance; walk home if displaced
+			-- threshold cue with HYSTERESIS: play once on an upward crossing; disarm
+			-- only after dropping below (threshold - CUE_HYSTERESIS). The dance moves
+			-- in and out of a threshold many times per approach — each real crossing
+			-- should sound, jitter around the edge should not.
+			local hys = GazeConfig.CUE_HYSTERESIS
+			if st.cued < 1 and topSusp >= GazeConfig.STAGE_1 then
+				st.cued = 1
+				playCue(nroot, 1)
+			end
+			if st.cued < 2 and topSusp >= GazeConfig.STAGE_2 then
+				st.cued = 2
+				playCue(nroot, 2)
+			end
+			if st.cued >= 2 and topSusp < GazeConfig.STAGE_2 - hys then
+				st.cued = 1
+			end
+			if st.cued >= 1 and topSusp < GazeConfig.STAGE_1 - hys then
+				st.cued = 0
+			end
+
 			local tChar = topPlayer and topPlayer.Character
 			local tHead = tChar and tChar:FindFirstChild("Head") :: BasePart?
 			neckTarget, waistTarget = poseStages(topSusp, tHead and tHead.Position or nil, nroot, t)
+
+			-- IDLE when calm, so STAGE_1 freezing MEANS something. Movement catches
+			-- the eye; the sudden stillness is the tell you can see peripherally.
+			if topSusp < GazeConfig.STAGE_1 then
+				if t >= st.nextHeadTurn then
+					st.headYaw = (math.random() * 2 - 1) * 0.61 -- +/-35 deg, random side
+					st.headReturnAt = t + 2
+					st.nextHeadTurn = t + 6
+				end
+				if st.headReturnAt and t >= st.headReturnAt then
+					st.headYaw = 0
+					st.headReturnAt = nil
+				end
+				neckTarget = CFrame.Angles(0, st.headYaw, 0)
+				waistTarget = CFrame.Angles(0.12, 0.21 * math.sin(t * (2 * math.pi / 4)), 0) -- ~4 s sway
+			end
+
 			if flat(nroot.Position - st.startPos).Magnitude > 3 then
 				returningHome = true
 			end

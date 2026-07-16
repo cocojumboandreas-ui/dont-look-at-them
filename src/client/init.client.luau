@@ -1,8 +1,7 @@
 --!strict
--- Client — first person lock + one key. Nothing else. The client sends NO look
--- direction and NO target; pressing E just says "I shoot". The server decides.
--- First person is a SAFETY fundament: character yaws with the camera, and the
--- server reads the (server-replicated) character yaw as the gaze direction.
+-- Client — first person + input + a minimal DIEGETIC hud. No suspicion bar; the
+-- warning is the cannibal's body and voice, not a meter. The client sends no look
+-- direction and no target — LMB just says "I shoot", the server decides.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -13,12 +12,17 @@ player.CameraMode = Enum.CameraMode.LockFirstPerson
 
 local takePhoto = ReplicatedStorage:WaitForChild("TakePhoto")
 local setSprint = ReplicatedStorage:WaitForChild("SetSprint")
+local photoReady = ReplicatedStorage:WaitForChild("PhotoReady")
+local photoCount = ReplicatedStorage:WaitForChild("PhotoCount")
+local readJournal = ReplicatedStorage:WaitForChild("ReadJournal")
 
+-- ============================ input ============================
+-- Photo = LEFT MOUSE BUTTON. E is left free for ProximityPrompts (they collide).
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.E then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		takePhoto:FireServer()
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		setSprint:FireServer(true) -- "I want to run"; the server decides the speed
@@ -31,17 +35,65 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- Journal — four lines that surface like a thought, not a UI. Once per session.
+-- ============================ hud ============================
+local gui = Instance.new("ScreenGui")
+gui.Name = "HUD"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- viewfinder dot: faint until a shot would COUNT, then solid. Diegetic, not a HUD.
+local dot = Instance.new("Frame")
+dot.Name = "Reticle"
+dot.Size = UDim2.fromOffset(6, 6)
+dot.AnchorPoint = Vector2.new(0.5, 0.5)
+dot.Position = UDim2.fromScale(0.5, 0.5)
+dot.BackgroundColor3 = Color3.new(1, 1, 1)
+dot.BackgroundTransparency = 0.7
+dot.BorderSizePixel = 0
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = dot
+dot.Parent = gui
+
+-- bottom-right: photo count over one-line controls. White, faint, no frame.
+local function cornerLabel(text: string, yOffset: number, textSize: number): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.AnchorPoint = Vector2.new(1, 1)
+	l.Position = UDim2.new(1, -12, 1, yOffset)
+	l.Size = UDim2.fromOffset(360, textSize + 4)
+	l.Font = Enum.Font.Gotham
+	l.TextSize = textSize
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextTransparency = 0.4
+	l.TextXAlignment = Enum.TextXAlignment.Right
+	l.Text = text
+	l.Parent = gui
+	return l
+end
+
+cornerLabel("LPM - zdjecie    Shift - bieg    E - uzyj", -12, 15)
+local countLabel = cornerLabel("zdjecia: 0", -34, 18)
+
+photoReady.OnClientEvent:Connect(function(ready)
+	dot.BackgroundTransparency = ready and 0.0 or 0.7
+end)
+photoCount.OnClientEvent:Connect(function(n)
+	countLabel.Text = "zdjecia: " .. tostring(n)
+end)
+
+-- ============================ journal ============================
+-- Four lines that surface like a thought, not a UI. Once per session.
 local JOURNAL = {
 	"Nie jedza z glodu. Jedza, zeby pamietac.",
 	"Ubierz sie w ich gline, a spojrza przez ciebie.",
 	"Ale nie patrz im w oczy. Dla nich to to samo, co ugryzc.",
 	"Ja spojrzalem.",
 }
-local readJournal = ReplicatedStorage:WaitForChild("ReadJournal")
 local journalShown = false
 
-local function fade(label, from, to, secs)
+local function fade(label: TextLabel, from: number, to: number, secs: number)
 	local steps = math.max(1, math.floor(secs / 0.03))
 	for i = 1, steps do
 		label.TextTransparency = from + (to - from) * (i / steps)
@@ -56,11 +108,11 @@ readJournal.OnClientEvent:Connect(function()
 	end
 	journalShown = true
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Dziennik"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local jgui = Instance.new("ScreenGui")
+	jgui.Name = "Dziennik"
+	jgui.ResetOnSpawn = false
+	jgui.IgnoreGuiInset = true
+	jgui.Parent = player:WaitForChild("PlayerGui")
 
 	local labels = {}
 	for i, text in ipairs(JOURNAL) do
@@ -72,26 +124,26 @@ readJournal.OnClientEvent:Connect(function()
 		lbl.TextSize = 19
 		lbl.TextColor3 = Color3.new(1, 1, 1)
 		lbl.TextTransparency = 1
-		lbl.TextStrokeTransparency = 0.6 -- faint, for legibility over sky/sand
+		lbl.TextStrokeTransparency = 0.6
 		lbl.Text = text
-		lbl.Parent = gui
+		lbl.Parent = jgui
 		labels[i] = lbl
 	end
 
 	task.spawn(function()
 		for _, lbl in ipairs(labels) do
-			fade(lbl, 1, 0, 0.5) -- appear
+			fade(lbl, 1, 0, 0.5)
 			task.wait(2)
 		end
-		task.wait(6) -- linger
+		task.wait(6)
 		for _, lbl in ipairs(labels) do
 			task.spawn(function()
 				fade(lbl, 0, 1, 1)
 			end)
 		end
 		task.wait(1.1)
-		gui:Destroy()
+		jgui:Destroy()
 	end)
 end)
 
-print("[Client] booted (E = zdjecie, first person locked)")
+print("[Client] booted (LPM = zdjecie, Shift = bieg, E = uzyj)")

@@ -26,7 +26,9 @@ return {
 	STAGE_1 = 0.25, -- interrupts idle, freezes
 	STAGE_2 = 0.50, -- slowly turns head toward you
 	STAGE_3 = 0.75, -- turns torso, straightens
-	STAGE_4 = 1.00, -- print("[Kanibal] wie") — walking not yet
+	STAGE_4 = 1.00, -- the scream, starts chasing
+	CUE_HYSTERESIS = 0.05, -- cue disarms only below (threshold - this), so a suspicion
+	-- jittering around a threshold can't replay the grunt every frame
 
 	-- Photo
 	PHOTO_RANGE = 25, -- must get CLOSE to shoot; the approach is free, the shot is not
