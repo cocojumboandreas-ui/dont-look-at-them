@@ -60,7 +60,6 @@ end
 function SessionService:Start()
 	self._pigment = ServiceRegistry.get("PigmentService")
 	self._gaze = ServiceRegistry.get("GazeService")
-	local MarkerService = ServiceRegistry.get("MarkerService")
 
 	local countRemote = ReplicatedStorage:FindFirstChild("PhotoCount")
 	if not countRemote then
@@ -73,46 +72,9 @@ function SessionService:Start()
 		self:_pushCount(player) -- seed the label at 0 on join
 	end)
 
-	-- the wreck: bank point on the Extraction marker (same spot as spawn — you
-	-- spawn at the wreck and extract at the wreck).
-	local ex = MarkerService:GetOne("Extraction_01")
-	if not ex then
-		warn("[SessionService] brak markera Extraction_01 — nie stawiam wraku")
-	else
-		local old = Workspace:FindFirstChild("Wrak")
-		if old then
-			old:Destroy()
-		end
-		-- 12 studs to the side of the Extraction marker so the SOLID hull does not
-		-- trap the (verified) spawn pad; raycast to seat it on the beach.
-		local wx, wz = ex.Position.X + 12, ex.Position.Z
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Include
-		rp.FilterDescendantsInstances = { Workspace.Terrain }
-		rp.IgnoreWater = true
-		local hit = Workspace:Raycast(Vector3.new(wx, 400, wz), Vector3.new(0, -800, 0), rp)
-		local wy = (hit and hit.Position.Y or ex.Position.Y - 2) + 2 -- half of height (4) above surface
-
-		local wrak = Instance.new("Part")
-		wrak.Name = "Wrak"
-		wrak.Size = Vector3.new(8, 4, 8)
-		wrak.Color = Color3.fromRGB(60, 62, 66)
-		wrak.Material = Enum.Material.Metal
-		wrak.Anchored = true
-		wrak.CanCollide = true -- solid: you wake up BESIDE it, not inside it
-		wrak.Position = Vector3.new(wx, wy, wz)
-		wrak.Parent = Workspace
-
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Zapisz zdjecia"
-		prompt.HoldDuration = 1.5
-		prompt.MaxActivationDistance = 14 -- reaches the spawn point ~12 studs away
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = wrak
-		prompt.Triggered:Connect(function(player)
-			self:Bank(player)
-		end)
-	end
+	-- the wreck (bank point) is now the real helicopter — HeliWreckService builds it
+	-- at the same spot (Extraction +12 studs) and owns the "Zapisz zdjecia" prompt,
+	-- which calls this service's :Bank. SessionService keeps only the buffer + counts.
 
 	Players.PlayerRemoving:Connect(function(player)
 		self._buf[player] = nil
