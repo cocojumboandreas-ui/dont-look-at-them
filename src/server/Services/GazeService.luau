@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
 local GazeConfig = require(ReplicatedStorage.Shared.Content.GazeConfig)
 local PigmentConfig = require(ReplicatedStorage.Shared.Content.PigmentConfig)
+local PerfConfig = require(ReplicatedStorage.Shared.Content.PerfConfig)
 
 local GazeService = ServiceRegistry.register({ Name = "GazeService" })
 
@@ -121,10 +122,34 @@ function GazeService:ResetPlayer(player: Player)
 	end
 end
 
+-- AI LOD: a cannibal with no player within AI_ACTIVE_RANGE sleeps — no suspicion
+-- math, no raycasts, no joint lerps. Gaze gameplay lives inside GAZE_RANGE (80),
+-- so 160 is a safe margin; a mid-chase cannibal never sleeps. This is what lets
+-- four+ camps of cannibals coexist without the server paying for all of them.
+local function anyPlayerNear(nroot: BasePart): boolean
+	local r2 = PerfConfig.AI_ACTIVE_RANGE * PerfConfig.AI_ACTIVE_RANGE
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local phrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if phrp then
+			local d = phrp.Position - nroot.Position
+			if d.X * d.X + d.Y * d.Y + d.Z * d.Z < r2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function GazeService:_step(dt: number)
 	local t = os.clock()
 	for _, npc in ipairs(CollectionService:GetTagged("Cannibal")) do
-		self:_updateCannibal(npc, dt, t)
+		local st = self._state[npc]
+		local chasing = st ~= nil and st.chasing
+		local nroot = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if chasing or (nroot and anyPlayerNear(nroot)) then
+			self:_updateCannibal(npc, dt, t)
+		end
 	end
 end
 

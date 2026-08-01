@@ -9,11 +9,31 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Players = game:GetService("Players")
+
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
 local FootstepConfig = require(ReplicatedStorage.Shared.Content.FootstepConfig)
+local PerfConfig = require(ReplicatedStorage.Shared.Content.PerfConfig)
 
 local FootstepService = ServiceRegistry.register({ Name = "FootstepService" })
 FootstepService._acc = {} :: { [BasePart]: number }
+
+-- AI LOD: no player within earshot -> skip the whole cannibal (RollOff is 60,
+-- FOOTSTEP_RANGE 80 keeps a margin).
+local function anyPlayerNear(hrp: BasePart): boolean
+	local r2 = PerfConfig.FOOTSTEP_RANGE * PerfConfig.FOOTSTEP_RANGE
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local phrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if phrp then
+			local d = phrp.Position - hrp.Position
+			if d.X * d.X + d.Y * d.Y + d.Z * d.Z < r2 then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 local function soundFor(material: Enum.Material): string
 	local id = FootstepConfig.byMaterial[material.Name]
@@ -42,7 +62,7 @@ function FootstepService:Start()
 		for _, npc in ipairs(CollectionService:GetTagged("Cannibal")) do
 			local hrp = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local hum = npc:FindFirstChildOfClass("Humanoid")
-			if hrp and hum then
+			if hrp and hum and anyPlayerNear(hrp) then
 				local moving = hum.FloorMaterial ~= Enum.Material.Air
 					and hrp.AssemblyLinearVelocity.Magnitude > 2
 				local acc = self._acc[hrp] or 0

@@ -1,7 +1,10 @@
 --!strict
--- CameraService — the photo. Client presses E and fires an EMPTY RemoteEvent
--- ("I shoot"). The server validates everything itself: target in cone + range,
--- line of sight, and which way the cannibal faces. Zero trust in the client.
+-- CameraService — the photo. The shutter comes from the held Aparat Tool
+-- (AparatService wires Tool.Activated -> :_shoot); the legacy TakePhoto RemoteEvent
+-- still routes here too. The server validates everything itself: camera equipped,
+-- target in cone + range, line of sight, and which way the cannibal faces. A shot
+-- that counts becomes a CARD (family + type + quality) pushed into the run buffer.
+-- Zero trust in the client.
 
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
@@ -9,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
 local GazeConfig = require(ReplicatedStorage.Shared.Content.GazeConfig)
+local JournalConfig = require(ReplicatedStorage.Shared.Content.JournalConfig)
 
 local CameraService = ServiceRegistry.register({ Name = "CameraService" })
 
@@ -35,9 +39,17 @@ local function ensureRemote(name: string): RemoteEvent
 	return r
 end
 
+-- Is the player holding the Aparat right now? An equipped Tool parents to the
+-- character; this is what gates both the shutter and the viewfinder reticle.
+local function hasCamera(player: Player): boolean
+	local char = player.Character
+	return char ~= nil and char:FindFirstChild("Aparat") ~= nil
+end
+
 function CameraService:Init()
 	self._remote = ensureRemote("TakePhoto")
 	self._ready = ensureRemote("PhotoReady") -- reticle: server says "this shot counts"
+	self._taken = ensureRemote("PhotoTaken") -- feedback: shutter result + which card
 end
 
 function CameraService:Start()
@@ -60,8 +72,9 @@ function CameraService:Start()
 end
 
 -- Evaluate the current shot: nearest cannibal in cone + range + line of sight, and
--- its facing dot. Returns (best, facing) or nil. Shared by _shoot and the reticle.
-function CameraService:_evaluateShot(player: Player): (Model?, number?)
+-- its facing dot + distance. Returns (best, facing, dist) or nil. Shared by _shoot
+-- and the reticle.
+function CameraService:_evaluateShot(player: Player): (Model?, number?, number?)
 	local char = player.Character
 	local phrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local phead = char and char:FindFirstChild("Head") :: BasePart?
@@ -93,33 +106,68 @@ function CameraService:_evaluateShot(player: Player): (Model?, number?)
 	local nhead = best:FindFirstChild("Head") :: BasePart
 	local dirToPlayer = flat(phrp.Position - nroot.Position).Unit
 	local facing = flat(nhead.CFrame.LookVector).Unit:Dot(dirToPlayer)
-	return best, facing
+	return best, facing, bestDist
 end
 
--- Would a shot right now COUNT? (in frame AND not a front shot) — drives the reticle.
+-- Would a shot right now COUNT? (camera out AND in frame AND not a front shot) —
+-- drives the reticle. Faint dot unless you're actually holding the Aparat.
 function CameraService:_validShot(player: Player): boolean
+	if not hasCamera(player) then
+		return false
+	end
 	local best, facing = self:_evaluateShot(player)
 	return best ~= nil and (facing :: number) <= GazeConfig.PHOTO_FACING_MAX
 end
 
--- The photo. Called by the remote handler and by tests.
+-- The photo. Called by the Aparat's Tool.Activated and by the legacy remote/tests.
 function CameraService:_shoot(player: Player)
-	local best, facing = self:_evaluateShot(player)
-	if not best then
-		print("[Aparat] pusto")
+	if not hasCamera(player) then
+		print("[Aparat] brak aparatu w reku")
+		self._taken:FireClient(player, { result = "nocam" })
 		return
 	end
-	local susp = self._gaze:GetSuspicion(player, best)
-	if (facing :: number) > GazeConfig.PHOTO_FACING_MAX then
-		print(string.format("[Aparat] PRZODEM - nie liczy sie (facing %.2f, podejrzenie %.2f)", facing, susp))
-	else
-		local angle = (facing :: number) < -0.3 and "tylem" or "bokiem"
-		self._session:Add(player, { family = best:GetAttribute("Family"), angle = angle, at = os.time() })
-		print(string.format(
-			"[Aparat] KARTA ZALICZONA (%s, facing %.2f, podejrzenie %.2f) (w plecaku: %d)",
-			angle, facing, susp, self._session:Count(player)
-		))
+	local best, facing, dist = self:_evaluateShot(player)
+	if not best then
+		print("[Aparat] pusto")
+		self._taken:FireClient(player, { result = "empty" })
+		return
 	end
+	local f = facing :: number
+	local susp = self._gaze:GetSuspicion(player, best)
+	if f > GazeConfig.PHOTO_FACING_MAX then
+		print(string.format("[Aparat] PRZODEM - nie liczy sie (facing %.2f, podejrzenie %.2f)", f, susp))
+		self._taken:FireClient(player, { result = "front", facing = f })
+		return
+	end
+
+	local family = best:GetAttribute("Family") or "Ochra"
+	local cardType = best:GetAttribute("CardType") or JournalConfig.DEFAULT_TYPE
+	local cardId = JournalConfig.cardId(family, cardType)
+	local quality = JournalConfig.Quality(dist :: number, f)
+	local angle = f < -0.3 and "tylem" or "bokiem"
+
+	self._session:Add(player, {
+		cardId = cardId,
+		family = family,
+		cardType = cardType,
+		quality = quality,
+		angle = angle,
+		at = os.time(),
+	})
+
+	local qName = JournalConfig.quality[quality].display
+	print(string.format(
+		"[Aparat] KARTA: %s (%s, %s, facing %.2f, podejrzenie %.2f) (w plecaku: %d)",
+		cardId, qName, angle, f, susp, self._session:Count(player)
+	))
+	self._taken:FireClient(player, {
+		result = "counted",
+		cardId = cardId,
+		family = family,
+		cardType = cardType,
+		quality = quality,
+		angle = angle,
+	})
 end
 
 return CameraService

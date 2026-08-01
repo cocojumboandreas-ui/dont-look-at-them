@@ -11,7 +11,7 @@ local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegist
 
 local SessionService = ServiceRegistry.register({ Name = "SessionService" })
 
--- [player] = { { family = string, angle = string, at = number }, ... }
+-- [player] = { { cardId, family, cardType, quality, angle, at }, ... }
 SessionService._buf = {} :: { [Player]: { any } }
 
 function SessionService:Count(player: Player): number
@@ -33,9 +33,32 @@ function SessionService:Add(player: Player, entry: any)
 end
 
 function SessionService:Bank(player: Player)
-	local n = self:Count(player)
-	print(string.format("[Wrak] zbankowano %d zdjec", n))
+	local buf = self._buf[player]
+	local n = buf and #buf or 0
+	if n == 0 then
+		print("[Wrak] nic do zbankowania")
+		if self._bankRemote then
+			self._bankRemote:FireClient(player, { banked = 0, newCards = 0, upgraded = 0 })
+		end
+		return
+	end
+
+	-- commit the run's cards into the persistent journal, THEN drop the buffer
+	local summary = self._journal:Commit(player, buf)
 	self._buf[player] = nil
+
+	local newCards, upgraded = 0, 0
+	for _, s in summary do
+		if s.isNew then
+			newCards += 1
+		elseif s.upgraded then
+			upgraded += 1
+		end
+	end
+	print(string.format("[Wrak] zbankowano %d zdjec (%d nowych kart, %d ulepszen)", n, newCards, upgraded))
+	if self._bankRemote then
+		self._bankRemote:FireClient(player, { banked = n, newCards = newCards, upgraded = upgraded })
+	end
 	self:_pushCount(player)
 end
 
@@ -57,24 +80,30 @@ function SessionService:Lose(player: Player)
 	self:_pushCount(player)
 end
 
+local function ensureRemote(name: string): RemoteEvent
+	local r = ReplicatedStorage:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = ReplicatedStorage
+	end
+	return r :: RemoteEvent
+end
+
 function SessionService:Start()
 	self._pigment = ServiceRegistry.get("PigmentService")
 	self._gaze = ServiceRegistry.get("GazeService")
+	self._journal = ServiceRegistry.get("JournalService")
 
-	local countRemote = ReplicatedStorage:FindFirstChild("PhotoCount")
-	if not countRemote then
-		countRemote = Instance.new("RemoteEvent")
-		countRemote.Name = "PhotoCount"
-		countRemote.Parent = ReplicatedStorage
-	end
-	self._countRemote = countRemote
+	self._countRemote = ensureRemote("PhotoCount")
+	self._bankRemote = ensureRemote("PhotoBanked") -- toast: "zbankowano N (X nowych)"
 	Players.PlayerAdded:Connect(function(player)
 		self:_pushCount(player) -- seed the label at 0 on join
 	end)
 
-	-- the wreck (bank point) is now the real helicopter — HeliWreckService builds it
-	-- at the same spot (Extraction +12 studs) and owns the "Zapisz zdjecia" prompt,
-	-- which calls this service's :Bank. SessionService keeps only the buffer + counts.
+	-- the bank point is the sprawny helikopter na plazy startowej — ExtractionService
+	-- (dawniej HeliWreckService) wiesza na nim prompt "Zapisz zdjecia", ktory wola
+	-- to :Bank. SessionService keeps only the buffer + counts.
 
 	Players.PlayerRemoving:Connect(function(player)
 		self._buf[player] = nil

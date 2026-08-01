@@ -1,0 +1,52 @@
+# -*- coding: utf-8 -*-
+# build_comms.py — auto-gen kit, 1:1 wzor build_bunker.py (box/join -> bevel -> origin -> apply -> register -> export)
+import sys
+KIT_DIR = r"D:\RobloxProjects\io\bridge\wyspa_export"
+if KIT_DIR not in sys.path:
+    sys.path.insert(0, KIT_DIR)
+import importlib, kit_common, math
+importlib.reload(kit_common)
+from kit_common import *  # noqa
+from mathutils import Euler
+
+reset_scene()
+_p = []
+_p.append(box("p0", size=(0.6, 0.6, 20), loc=(-2.5, -2.5, 10)))
+_p.append(box("p1", size=(0.45, 0.45, 20), loc=(-1.3, -1.3, 30)))
+_p.append(box("p2", size=(0.6, 0.6, 20), loc=(-2.5, 2.5, 10)))
+_p.append(box("p3", size=(0.45, 0.45, 20), loc=(-1.3, 1.3, 30)))
+_p.append(box("p4", size=(0.6, 0.6, 20), loc=(2.5, -2.5, 10)))
+_p.append(box("p5", size=(0.45, 0.45, 20), loc=(1.3, -1.3, 30)))
+_p.append(box("p6", size=(0.6, 0.6, 20), loc=(2.5, 2.5, 10)))
+_p.append(box("p7", size=(0.45, 0.45, 20), loc=(1.3, 1.3, 30)))
+_p.append(box("p8", size=(5.4, 0.5, 0.3), loc=(0, 2.5, 4)))
+_p.append(box("p9", size=(5.4, 0.5, 0.3), loc=(0, -2.5, 4)))
+_p.append(box("p10", size=(0.5, 5.4, 0.3), loc=(2.5, 0, 4)))
+_p.append(box("p11", size=(0.5, 5.4, 0.3), loc=(-2.5, 0, 4)))
+_p.append(box("p12", size=(5.4, 0.5, 0.3), loc=(0, 2.5, 12)))
+_p.append(box("p13", size=(5.4, 0.5, 0.3), loc=(0, -2.5, 12)))
+_p.append(box("p14", size=(0.5, 5.4, 0.3), loc=(2.5, 0, 12)))
+_p.append(box("p15", size=(0.5, 5.4, 0.3), loc=(-2.5, 0, 12)))
+_p.append(box("p16", size=(5.4, 0.5, 0.3), loc=(0, 2.5, 19)))
+_p.append(box("p17", size=(5.4, 0.5, 0.3), loc=(0, -2.5, 19)))
+_p.append(box("p18", size=(0.5, 5.4, 0.3), loc=(2.5, 0, 19)))
+_p.append(box("p19", size=(0.5, 5.4, 0.3), loc=(-2.5, 0, 19)))
+_p.append(box("p20", size=(2.9, 0.4, 0.25), loc=(0, 1.3, 24)))
+_p.append(box("p21", size=(2.9, 0.4, 0.25), loc=(0, -1.3, 24)))
+_p.append(box("p22", size=(0.4, 2.9, 0.25), loc=(1.3, 0, 24)))
+_p.append(box("p23", size=(0.4, 2.9, 0.25), loc=(-1.3, 0, 24)))
+_p.append(box("p24", size=(2.9, 0.4, 0.25), loc=(0, 1.3, 32)))
+_p.append(box("p25", size=(2.9, 0.4, 0.25), loc=(0, -1.3, 32)))
+_p.append(box("p26", size=(0.4, 2.9, 0.25), loc=(1.3, 0, 32)))
+_p.append(box("p27", size=(0.4, 2.9, 0.25), loc=(-1.3, 0, 32)))
+_p.append(box("p28", size=(2.9, 0.4, 0.25), loc=(0, 1.3, 39)))
+_p.append(box("p29", size=(2.9, 0.4, 0.25), loc=(0, -1.3, 39)))
+_p.append(box("p30", size=(0.4, 2.9, 0.25), loc=(1.3, 0, 39)))
+_p.append(box("p31", size=(0.4, 2.9, 0.25), loc=(-1.3, 0, 39)))
+_o = join(_p, "Comms_Mast")
+bevel(_o, width=0.1, segments=2, angle_deg=40)
+origin_bottom_center(_o)
+apply_transforms(_o)
+register("Comms_Mast", material="Metal", color_rgb=(60, 58, 55))
+export_fbx(_o, "Comms_Mast")
+print("DONE:", "Comms_Mast")

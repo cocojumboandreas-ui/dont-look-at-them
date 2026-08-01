@@ -1,0 +1,10 @@
+[package]
+name = "cocojumboandreas/niepatrznanich"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+# ProfileStore (loleris) — session-locked profil per gracz pod MODEL B.
+# Server-only. Instalowany do ServerPackages/, deployowany do placu przez MCP.
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"

@@ -1,61 +1,26 @@
 --!strict
--- IntroService — the first 60 seconds, tuned to what EXISTS (no combat, no blood).
--- 1) a smoke pillar over Popiol's zone: the only navigation, visible from the beach.
--- 2) a dead researcher by the wreck whose journal states the rules.
--- No arrows, no minimap, no tooltips. Smoke says where; the journal says what.
+-- IntroService — sekwencja otwarcia zakotwiczona w CHATCE na plazy startowej (NE).
+-- FABULA §2-3: opuszczona, zniszczona chatka; oparty o jej sciane zabity badacz; przy
+-- nim dziennik (= tutorial), aparat, kabel do ladowania, karta SD. Dziennik niesie
+-- zasady (klient pokazuje 4 linie po ReadJournal). "Nie ma tutoriala z HUD-em. Jest
+-- notatka trupa."
+--
+-- Geometria (Workspace.Chatka + ZmarlyBadacz + Rekwizyty) jest STATYCZNA (jak obozy);
+-- ten serwis tylko: (1) wycina polane lasu wokol chatki, (2) wiesza prompt "Przeczytaj
+-- dziennik" na Rekwizyty.Dziennik -> RemoteEvent ReadJournal (raz na sesje na gracza).
+--
+-- HISTORIA: wczesniej budowal wlasnego trupa przy markerze Extraction (poludnie). Po
+-- konsolidacji otwarcia na NE (decyzja Andreasa) trup+rekwizyty sa recznie w swiecie,
+-- a marker Extraction poszedl pod heli — wiec ten serwis NIE buduje juz trupa.
 
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ServiceRegistry = require(ReplicatedStorage.Shared.Framework.ServiceRegistry)
-local PigmentConfig = require(ReplicatedStorage.Shared.Content.PigmentConfig)
 
 local IntroService = ServiceRegistry.register({ Name = "IntroService" })
 IntroService._read = {} :: { [Player]: boolean }
-
-local SKIN = PigmentConfig.COLOR_SKIN
-
-local function terrainY(x: number, z: number): number
-	local rp = RaycastParams.new()
-	rp.FilterType = Enum.RaycastFilterType.Include
-	rp.FilterDescendantsInstances = { Workspace.Terrain }
-	rp.IgnoreWater = true
-	local hit = Workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), rp)
-	return hit and hit.Position.Y or 0
-end
-
-local function newAnchored(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.CFrame = cframe
-	p.Color = SKIN
-	p.Material = Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
--- Same proportions as the DummyService rig, laid on its back (no Humanoid).
-local function buildCorpse(pos: Vector3): (Model, BasePart)
-	local base = CFrame.new(pos) * CFrame.Angles(-math.pi / 2, 0, 0)
-	local model = Instance.new("Model")
-	model.Name = "ZmarlyBadacz"
-	newAnchored("HumanoidRootPart", Vector3.new(2, 2, 1), base, model).Transparency = 1
-	local lower = newAnchored("LowerTorso", Vector3.new(2, 0.9, 1), base * CFrame.new(0, -0.05, 0), model)
-	local upper = newAnchored("UpperTorso", Vector3.new(2, 1.3, 1), base * CFrame.new(0, 1.0, 0), model)
-	newAnchored("Head", Vector3.new(1.3, 1.3, 1.3), base * CFrame.new(0, 2.3, 0), model)
-	newAnchored("LeftUpperArm", Vector3.new(0.9, 1.9, 0.9), upper.CFrame * CFrame.new(-1.45, -0.2, 0), model)
-	newAnchored("RightUpperArm", Vector3.new(0.9, 1.9, 0.9), upper.CFrame * CFrame.new(1.45, -0.2, 0), model)
-	newAnchored("LeftUpperLeg", Vector3.new(0.9, 1.9, 0.9), lower.CFrame * CFrame.new(-0.5, -1.35, 0), model)
-	newAnchored("RightUpperLeg", Vector3.new(0.9, 1.9, 0.9), lower.CFrame * CFrame.new(0.5, -1.35, 0), model)
-	model.Parent = Workspace
-	return model, upper
-end
 
 function IntroService:Init()
 	local remote = ReplicatedStorage:FindFirstChild("ReadJournal")
@@ -68,36 +33,51 @@ function IntroService:Init()
 end
 
 function IntroService:Start()
-	local MarkerService = ServiceRegistry.get("MarkerService")
-
-	-- (smoke rectangle removed — CampService emits particle smoke over the ritual fire)
-
-	-- dead researcher beside the wreck (wreck sits 12 studs +X of Extraction)
-	local ex = MarkerService:GetOne("Extraction_01")
-	if not ex then
-		warn("[IntroService] brak Extraction_01 — nie stawiam badacza")
+	-- (1) polana lasu wokol chatki — otwarcie ma byc czyste, bez drzew na chatce/sciezce
+	local chatka = Workspace:FindFirstChild("Chatka")
+	if chatka then
+		local c = chatka:GetPivot().Position
+		local Forest = ServiceRegistry.get("ForestService")
+		if Forest then
+			Forest:AddClearing(Vector3.new(c.X, 0, c.Z), 45, 40)
+		end
 	else
-		local cx, cz = ex.Position.X + 12, ex.Position.Z - 6
-		local corpse, torso = buildCorpse(Vector3.new(cx, terrainY(cx, cz) + 1.2, cz))
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Przeczytaj dziennik"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 8
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = torso
-		prompt.Triggered:Connect(function(player)
-			if self._read[player] then
-				return
-			end
-			self._read[player] = true
-			self._remote:FireClient(player)
-		end)
-		print("[IntroService] zmarly badacz przy wraku")
+		warn("[IntroService] brak Workspace.Chatka — polana otwarcia nie wycieta")
 	end
+
+	-- (2) prompt "Przeczytaj dziennik" na dzienniku badacza
+	local props = Workspace:FindFirstChild("Rekwizyty")
+	local dziennik = props and props:FindFirstChild("Dziennik")
+	if not (dziennik and dziennik:IsA("BasePart")) then
+		warn("[IntroService] brak Rekwizyty.Dziennik — prompt dziennika nie stanie (zapisz plac?)")
+		return
+	end
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Przeczytaj dziennik"
+	prompt.ObjectText = "Dziennik badacza"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = dziennik
+	local Narrative = ServiceRegistry.get("NarrativeService")
+	prompt.Triggered:Connect(function(player)
+		if self._read[player] then
+			return
+		end
+		self._read[player] = true
+		self._remote:FireClient(player)
+		-- dziennik uruchamia sekwencje beatow otwarcia (watcher zza choinki -> ...)
+		if Narrative then
+			Narrative:BeatJournalRead(player)
+		end
+	end)
 
 	Players.PlayerRemoving:Connect(function(player)
 		self._read[player] = nil
 	end)
+
+	print("[IntroService] chatka: dziennik badacza gotowy (prompt -> ReadJournal), polana wyciete")
 end
 
 return IntroService

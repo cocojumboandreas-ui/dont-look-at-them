@@ -68,7 +68,7 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = a
 end
 
-local function build(cf: CFrame, family: string): Model
+local function build(cf: CFrame, family: string, cardType: string?): Model
 	local model = Instance.new("Model")
 	model.Name = "Cannibal"
 
@@ -127,6 +127,11 @@ local function build(cf: CFrame, family: string): Model
 	weld(lower, rLeg)
 
 	model:SetAttribute("Family", family)
+	-- Which journal card this subject yields when photographed. Absent -> CameraService
+	-- falls back to JournalConfig.DEFAULT_TYPE ("Czlonek").
+	if cardType then
+		model:SetAttribute("CardType", cardType)
+	end
 	model:SetAttribute("HomeCF", cf) -- intended spawn pose (facing), before physics settle
 	CollectionService:AddTag(model, "Cannibal")
 	model.Parent = Workspace
@@ -134,8 +139,10 @@ local function build(cf: CFrame, family: string): Model
 end
 
 -- Spawn a cannibal of a family at a CFrame. Reusable (lair + TEMP poligon).
-function DummyService:SpawnCannibal(family: string, cf: CFrame): Model
-	return build(cf, family)
+-- cardType (optional): the journal card this subject yields — "Czlonek" (default),
+-- "Rytual", "Glowa", ... A camp mixes types so one lair fills several journal slots.
+function DummyService:SpawnCannibal(family: string, cf: CFrame, cardType: string?): Model
+	return build(cf, family, cardType)
 end
 
 -- No auto-spawn: DummyService is now just the reusable rig builder. CampService

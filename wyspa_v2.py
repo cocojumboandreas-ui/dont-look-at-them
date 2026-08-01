@@ -31,7 +31,13 @@ from mathutils import Vector
 SEED = 20260715
 
 # --- rozmiar ---
-ISLAND_SIZE = 4000.0          # bok kwadratu, studs. OGROMNA.
+# UWAGA (2026-07-30): ŻYWA mapa w Studio = wynik TEGO generatora ROZCIĄGNIĘTY
+# ×1.75 w Luau (heightmap/density assets bez zmian, mapowanie u=(x+3500)/7000).
+# Wyspa jest teraz 7000×7000, wysokości BEZ zmian (dalej chodliwa), markery ×1.75.
+# NIE regenerowano przez Blender (most był down). Świeży run tego pliku z
+# ISLAND_SIZE=7000 dałby INNĄ wyspę (inny szum) — użyj tylko jeśli świadomie
+# chcesz nową mapę i przeskaluj też COAST_RADIUS/dystanse ×1.75 + noise ÷1.75.
+ISLAND_SIZE = 4000.0          # bok kwadratu, studs. (żywa mapa: 4000 ×1.75 = 7000)
 GRID_RES = 384                # siatka podglądowa w Blenderze
 HEIGHTMAP_RES = 1024          # PNG do importu w Studio
 DENSITY_RES = 512             # PNG gęstości dżungli

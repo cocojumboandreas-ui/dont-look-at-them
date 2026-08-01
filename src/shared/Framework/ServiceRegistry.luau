@@ -34,22 +34,29 @@ function ServiceRegistry.get(name: string): Service
 	return service
 end
 
--- Call Init on every registered service.
+-- Call Init on every registered service. Each call is isolated: one failing
+-- service must not take the rest of the boot down with it (the init-cascade bug).
 function ServiceRegistry.init()
 	for _, service in ServiceRegistry._services do
 		if service.Init then
-			service.Init(service)
+			local ok, err = pcall(service.Init, service)
+			if not ok then
+				warn(`[ServiceRegistry] Init "{service.Name}" failed: {err}`)
+			end
 		end
 	end
 end
 
--- Call Start on every registered service. Safe to call once.
+-- Call Start on every registered service. Safe to call once. Isolated like Init.
 function ServiceRegistry.start()
 	assert(not ServiceRegistry._started, "ServiceRegistry already started")
 	ServiceRegistry._started = true
 	for _, service in ServiceRegistry._services do
 		if service.Start then
-			service.Start(service)
+			local ok, err = pcall(service.Start, service)
+			if not ok then
+				warn(`[ServiceRegistry] Start "{service.Name}" failed: {err}`)
+			end
 		end
 	end
 end
